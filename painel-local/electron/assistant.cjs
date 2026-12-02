@@ -82,8 +82,10 @@ function assistantScript(command) {
     };
     if (command.action === "status") return {
       ok: true,
-      assistantVersion: 3,
-      page: document.querySelector("h1")?.textContent?.trim() || "",
+      assistantVersion: 5,
+      page: document.querySelector(".offer-panel > .offer-page h1")?.textContent?.trim() || "",
+      section: text(document.querySelector('.offer-editor-nav button[aria-current="step"]')),
+      scrollTop: document.querySelector('.offer-panel > .offer-page')?.scrollTop || 0,
       userActive: now - lastUser < ${USER_IDLE_MS},
       imageProcessing: document.querySelector('[data-image-processing="true"]') !== null,
       saving: button("Salvando produto…") !== undefined,
@@ -101,11 +103,75 @@ function assistantScript(command) {
         imageAuthorized: Boolean(field("Tenho autorização de uso")?.checked),
       } : null,
     };
-    if (command.action === "navigate-products") {
-      const target = document.querySelector(".offer-back") || [...document.querySelectorAll("button")].find((node) => text(node) === "Produtos");
-      if (!target) throw new Error("Botão Produtos não encontrado.");
+    if (["navigate-campaigns", "navigate-calendar", "navigate-products"].includes(command.action)) {
+      const labels = { "navigate-campaigns": "Campanhas", "navigate-calendar": "Calendário", "navigate-products": "Produtos" };
+      const target = [...document.querySelectorAll('.offer-local-nav button')].find((node) => text(node) === labels[command.action]);
+      if (!target) throw new Error("Seção de navegação não encontrada.");
       target.click();
       return { ok: true, draftPreserved: true };
+    }
+    if (command.action === "open-campaign") {
+      const cards = [...document.querySelectorAll('.offer-campaign-card, .calendar-list article')];
+      const matches = cards.filter((node) => text(node.querySelector('h2, strong')) === command.title);
+      if (matches.length !== 1) return { ok: false, code: matches.length ? "AMBIGUOUS_CAMPAIGN" : "CAMPAIGN_NOT_VISIBLE" };
+      const target = [...matches[0].querySelectorAll('button')].find((node) => text(node).startsWith("Abrir campanha"));
+      if (!target) throw new Error("Ação Abrir campanha não encontrada.");
+      target.click();
+      return { ok: true, title: command.title, draftPreserved: true };
+    }
+    if (command.action === "navigate-campaign-section") {
+      if (document.querySelector('.offer-page h1')?.textContent?.trim() === 'Conferir e publicar') {
+        if (command.section !== 'products') return { ok: false, code: 'RETURN_TO_PRODUCTS_FIRST' };
+        const back = [...document.querySelectorAll('.offer-page button')].find((node) => text(node) === 'Voltar aos produtos');
+        if (!back) return { ok: false, code: 'CAMPAIGN_SECTION_UNAVAILABLE' };
+        back.click();
+        return { ok: true, section: 'products', draftPreserved: true };
+      }
+      const labels = { period: "1 Período", theme: "2 Tema visual", products: "3 Produtos", review: "4 Conferência" };
+      const target = [...document.querySelectorAll('.offer-editor-nav button')].find((node) => text(node) === labels[command.section]);
+      if (!target) throw new Error("Seção da campanha não encontrada.");
+      target.click();
+      return { ok: true, section: command.section, draftPreserved: true };
+    }
+    if (command.action === 'open-theme-library' || command.action === 'close-theme-library') {
+      const label = command.action === 'open-theme-library' ? 'Escolher tema' : 'Fechar';
+      const scope = command.action === 'open-theme-library' ? document.querySelector('.offer-wizard-theme') : document.querySelector('.offer-theme-modal');
+      const target = [...(scope?.querySelectorAll('button') || [])].find((node) => text(node) === label);
+      if (!target) return { ok: false, code: 'THEME_LIBRARY_UNAVAILABLE' };
+      target.click();
+      return { ok: true, opened: command.action === 'open-theme-library', draftPreserved: true };
+    }
+    if (command.action === 'open-theme-editor' || command.action === 'open-image-editor' || command.action === 'close-image-editor') {
+      const scopes = {'open-theme-editor':'.theme-manager','open-image-editor':'.theme-manager__editor','close-image-editor':'.image-editor-overlay'};
+      const labels = {'open-theme-editor':'Criar tema','open-image-editor':'Escolher ou editar arte','close-image-editor':'Fechar'};
+      const scope = document.querySelector(scopes[command.action]);
+      const target = [...(scope?.querySelectorAll('button') || [])].find(node => text(node) === labels[command.action]);
+      if (!target) return {ok:false,code:'EDITOR_UNAVAILABLE'};
+      target.click();
+      return {ok:true,opened:command.action!=='close-image-editor',draftPreserved:true};
+    }
+    if (command.action === "scroll-content") {
+      const area = document.querySelector('.image-editor__layout, .offer-theme-modal__card, .offer-panel > .offer-page');
+      if (!area) throw new Error("Área de conteúdo não encontrada.");
+      if (command.direction === "start") area.scrollTop = 0;
+      else if (command.direction === "end") area.scrollTop = area.scrollHeight;
+      else area.scrollTop += command.direction === "up" ? -500 : 500;
+      return { ok: true, scrollTop: area.scrollTop, scrollHeight: area.scrollHeight, clientHeight: area.clientHeight };
+    }
+    if (command.action === "campaign-list-page") {
+      const nav = document.querySelector('nav[aria-label="Páginas de campanhas"]');
+      const label = command.direction === "next" ? "Próxima" : "Anterior";
+      const target = [...(nav?.querySelectorAll('button') || [])].find((node) => text(node) === label);
+      if (!target || target.disabled) return { ok: false, code: "CAMPAIGN_PAGE_UNAVAILABLE" };
+      target.click();
+      return { ok: true, direction: command.direction, draftPreserved: true };
+    }
+    if (command.action === "calendar-month") {
+      const label = { previous: "Mês anterior", next: "Próximo mês", today: "Hoje" }[command.direction];
+      const target = [...document.querySelectorAll('.calendar-controls button')].find((node) => node.getAttribute('aria-label') === label || text(node) === label);
+      if (!target) return { ok: false, code: "CALENDAR_CONTROL_UNAVAILABLE" };
+      target.click();
+      return { ok: true, direction: command.direction, draftPreserved: true };
     }
     if (command.action === "cancel-product") {
       const target = [...document.querySelectorAll("button")].find((node) => text(node) === "Cancelar");
@@ -212,6 +278,7 @@ function installUserActivityGuard(window) {
 function createAssistantController({ app, ipcMain, window }) {
   let server = null;
   let session = null;
+  let visualInspectionEnabled = false;
   const descriptorPath = path.join(os.tmpdir(), "bpv-assistant-session.json");
 
   function removeDescriptor() {
@@ -222,6 +289,7 @@ function createAssistantController({ app, ipcMain, window }) {
     const active = server;
     server = null;
     session = null;
+    visualInspectionEnabled = false;
     removeDescriptor();
     if (active) await new Promise((resolve) => active.close(resolve));
     if (!window.isDestroyed()) window.webContents.send("bpv-assistant-state", { active: false, reason });
@@ -234,6 +302,28 @@ function createAssistantController({ app, ipcMain, window }) {
       return { ok: false, code: "SESSION_EXPIRED" };
     }
     if (!window.webContents || window.webContents.isDestroyed()) return { ok: false, code: "PANEL_CLOSED" };
+    if (command.action === "capture-screen") {
+      if (!visualInspectionEnabled || !window.isVisible()) return { ok: false, code: "VISUAL_INSPECTION_NOT_AUTHORIZED" };
+      const png = (await window.webContents.capturePage()).toPNG();
+      return { ok: true, mime: "image/png", width: window.getContentBounds().width, height: window.getContentBounds().height, base64: png.toString("base64") };
+    }
+    if (command.action === 'capture-viewport') {
+      if (!visualInspectionEnabled || !window.isVisible()) return { ok: false, code: 'VISUAL_INSPECTION_NOT_AUTHORIZED' };
+      const width = Number(command.width), height = Number(command.height);
+      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 320 || width > 1920 || height < 480 || height > 1920) return { ok: false, code: 'INVALID_VIEWPORT' };
+      const debuggerApi = window.webContents.debugger;
+      if (debuggerApi.isAttached()) return { ok: false, code: 'DEBUGGER_IN_USE' };
+      debuggerApi.attach('1.3');
+      try {
+        await debuggerApi.sendCommand('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        const result = await debuggerApi.sendCommand('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true });
+        return { ok: true, mime: 'image/png', width, height, base64: result.data };
+      } finally {
+        await debuggerApi.sendCommand('Emulation.clearDeviceMetricsOverride').catch(() => {});
+        debuggerApi.detach();
+      }
+    }
     if (command.action === "attach-image") {
       const filePath = path.resolve(String(command.path || ""));
       const extension = path.extname(filePath).toLowerCase();
@@ -249,9 +339,14 @@ function createAssistantController({ app, ipcMain, window }) {
         base64: fs.readFileSync(filePath).toString("base64"),
       };
     }
-    if (!["status", "navigate-products", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product"].includes(command.action)) {
+    if (!["status", "navigate-campaigns", "navigate-calendar", "navigate-products", "open-campaign", "close-theme-library", "open-theme-library", "open-theme-editor", "open-image-editor", "close-image-editor", "navigate-campaign-section", "scroll-content", "campaign-list-page", "calendar-month", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product"].includes(command.action)) {
       return { ok: false, code: "ACTION_NOT_ALLOWED" };
     }
+    if (command.action === "open-campaign" && (typeof command.title !== "string" || !command.title.trim() || command.title.length > 120)) return { ok: false, code: "INVALID_CAMPAIGN_TITLE" };
+    if (command.action === "navigate-campaign-section" && !["period", "theme", "products", "review"].includes(command.section)) return { ok: false, code: "INVALID_SECTION" };
+    if (command.action === "scroll-content" && !["start", "end", "up", "down"].includes(command.direction)) return { ok: false, code: "INVALID_SCROLL_DIRECTION" };
+    if (command.action === "campaign-list-page" && !["previous", "next"].includes(command.direction)) return { ok: false, code: "INVALID_PAGE_DIRECTION" };
+    if (command.action === "calendar-month" && !["previous", "next", "today"].includes(command.direction)) return { ok: false, code: "INVALID_MONTH_DIRECTION" };
     try {
       return await window.webContents.executeJavaScript(assistantScript(command), true);
     } catch (error) {
@@ -278,7 +373,7 @@ function createAssistantController({ app, ipcMain, window }) {
       server.listen(0, "127.0.0.1", resolve);
     });
     const port = server.address().port;
-    const descriptor = { version: 3, port, token, expiresAt, allowedActions: ["status", "navigate-products", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product"] };
+    const descriptor = { version: 5, port, token, expiresAt, allowedActions: ["status", "navigate-campaigns", "navigate-calendar", "navigate-products", "open-campaign", "navigate-campaign-section", "open-theme-library", "close-theme-library", "open-theme-editor", "open-image-editor", "close-image-editor", "scroll-content", "campaign-list-page", "calendar-month", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product", "capture-screen", "capture-viewport"] };
     fs.writeFileSync(descriptorPath, JSON.stringify(descriptor), { encoding: "utf8", mode: 0o600 });
     window.webContents.send("bpv-assistant-state", { active: true, expiresAt });
     setTimeout(() => { if (session?.expiresAt === expiresAt) stop("expired"); }, SESSION_MS + 1000).unref();
@@ -293,14 +388,25 @@ function createAssistantController({ app, ipcMain, window }) {
     if (event.sender !== window.webContents) throw new Error("Janela não autorizada.");
     return stop("disabled");
   });
+  ipcMain.handle("bpv-visual-inspection-set", (event, enabled) => {
+    if (event.sender !== window.webContents) throw new Error("Janela não autorizada.");
+    visualInspectionEnabled = enabled === true && Boolean(session && Date.now() < session.expiresAt);
+    return { enabled: visualInspectionEnabled };
+  });
+  ipcMain.handle("bpv-visual-inspection-status", (event) => {
+    if (event.sender !== window.webContents) throw new Error("Janela não autorizada.");
+    return { enabled: visualInspectionEnabled, assistantActive: Boolean(session && Date.now() < session.expiresAt) };
+  });
   window.webContents.on("did-finish-load", () => installUserActivityGuard(window).catch(() => {}));
   window.on("closed", () => {
     ipcMain.removeHandler("bpv-assistant-start");
     ipcMain.removeHandler("bpv-assistant-stop");
+    ipcMain.removeHandler("bpv-visual-inspection-set");
+    ipcMain.removeHandler("bpv-visual-inspection-status");
     stop("closed");
   });
   removeDescriptor();
-  return { stop };
+  return { stop, disableVisualInspection() { visualInspectionEnabled = false; } };
 }
 
-module.exports = { createAssistantController, decodeJwtPayload, freshAal2Token, SESSION_MS };
+module.exports = { createAssistantController, assistantScript, decodeJwtPayload, freshAal2Token, SESSION_MS };

@@ -20,3 +20,15 @@ contextBridge.exposeInMainWorld("panelAssistant", {
     return () => ipcRenderer.removeListener("bpv-assistant-state", handler);
   }
 });
+
+contextBridge.exposeInMainWorld("panelVisualInspection", {
+  status() { return ipcRenderer.invoke("bpv-visual-inspection-status"); },
+  setEnabled(enabled) { return ipcRenderer.invoke("bpv-visual-inspection-set", enabled === true); }
+});
+
+contextBridge.exposeInMainWorld("panelAuthVault", {
+  available() { return ipcRenderer.invoke("bpv-auth-vault-available"); },
+  get() { return ipcRenderer.invoke("bpv-auth-vault-get"); },
+  set(value) { return ipcRenderer.invoke("bpv-auth-vault-set", value); },
+  clear() { return ipcRenderer.invoke("bpv-auth-vault-clear"); }
+});

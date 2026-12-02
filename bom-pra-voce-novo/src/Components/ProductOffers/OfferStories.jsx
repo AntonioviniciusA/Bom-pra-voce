@@ -60,7 +60,7 @@ function GuidedTour({onFinish}) {
   </div>;
 }
 
-export default function OfferStories({campaign, items, onVisualReady}) {
+export default function OfferStories({campaign, items, onVisualReady, preview=false, previewDocument}) {
   const categories = useMemo(() => {
     const known = productCategories.map(category => ({
       ...category,
@@ -196,10 +196,10 @@ export default function OfferStories({campaign, items, onVisualReady}) {
         togglePlayback();
       }
     };
-    document.body.classList.add('offer-story-open');
+    (previewDocument?.body||document.body).classList.add('offer-story-open');
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.classList.remove('offer-story-open');
+      (previewDocument?.body||document.body).classList.remove('offer-story-open');
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [activeCategoryKey, activeIndex, isPaused, showGuidedTour]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -260,15 +260,15 @@ export default function OfferStories({campaign, items, onVisualReady}) {
       </div>
       <button ref={closeButton} className="offer-story-viewer__close" type="button" onClick={close} aria-label="Fechar stories"><X /></button>
       <button className="offer-story-viewer__pause" type="button" onClick={togglePlayback} aria-label={isPaused ? 'Retomar story' : 'Pausar story'} aria-pressed={isPaused}>{isPaused ? <Play/> : <Pause/>}</button>
-      <ShareDownloadMenu campaign={campaign} items={campaign.items?.length ? campaign.items : items} item={activeItem}
+      {!preview&&<ShareDownloadMenu campaign={campaign} items={campaign.items?.length ? campaign.items : items} item={activeItem}
         getArtwork={() => createProductStory(campaign, activeItem)} onOpen={pausePlayback}
         triggerClassName="offer-story-viewer__share" triggerLabel="Compartilhar ou baixar esta oferta"
-        triggerContent={<Share2 aria-hidden="true"/>}/>
+        triggerContent={<Share2 aria-hidden="true"/>}/>}
       <button className="offer-story-viewer__previous" type="button" onPointerDown={startHold} onPointerUp={() => finishHold(-1)} onPointerCancel={() => finishHold()} onClick={event => {if (event.detail === 0) move(-1);}} aria-label="Oferta anterior"><ChevronLeft /></button>
-      <article ref={card} className="offer-story-card" onPointerDown={startHold} onPointerUp={() => finishHold()} onPointerCancel={() => finishHold()}>
-        <div className="offer-story-card__brand"><img src={originalLogo} alt="Bom pra você Supermercado" /></div>
+      <article ref={card} className="offer-story-card" data-custom-theme={campaign.themeProfile?'true':undefined} style={campaign.themeProfile?{'--story-profile-accent':campaign.themeProfile.accent}:undefined} onPointerDown={startHold} onPointerUp={() => finishHold()} onPointerCancel={() => finishHold()}>
+        <div className="offer-story-card__brand"><img src={originalLogo} alt="Bom pra você Supermercado" /></div>{campaign.themeProfile?.storyArt&&<img className="offer-story-card__custom-art" src={campaign.themeProfile.storyArt} alt=""/>}
         <div className="offer-story-card__campaign">
-          {isBlackFriday ? <><span>{campaign.title?.replace(' Black Friday','') || 'Seleção'}</span><strong>Black Friday</strong>{campaignPeriod && <small>{campaignPeriod}</small>}</> : campaign.title}
+          {isBlackFriday ? <><span>{campaign.title?.replace(' Black Friday','') || 'Seleção'}</span><strong>Black Friday</strong>{campaignPeriod && <small>{campaignPeriod}</small>}</> : <>{campaign.title}{campaign.theme_key==='natal'&&campaignPeriod&&<small className="offer-story-card__period">{campaignPeriod}</small>}</>}
         </div>
         <div className="offer-story-card__photo">{activeItem.product.image ? <img src={activeItem.product.imageSmall||activeItem.product.image} srcSet={activeItem.product.imageSmall?`${activeItem.product.imageSmall} 480w, ${activeItem.product.image} 1200w`:undefined} sizes="100vw" alt={activeItem.product.name} decoding="async" /> : <span>Imagem em preparação</span>}</div>
         <div className="offer-story-card__copy">
@@ -284,6 +284,6 @@ export default function OfferStories({campaign, items, onVisualReady}) {
       <button className="offer-story-viewer__next" type="button" onPointerDown={startHold} onPointerUp={() => finishHold(1)} onPointerCancel={() => finishHold()} onClick={event => {if (event.detail === 0) move(1);}} aria-label="Próxima oferta"><ChevronRight /></button>
       {showGuidedTour && <GuidedTour onFinish={finishGuidedTour}/>}
       {isPaused && !showGuidedTour && <span className="offer-story-viewer__paused" role="status" aria-label="Story pausado">Story pausado</span>}
-    </div>, document.body)}
+    </div>, previewDocument?.body||document.body)}
   </>;
 }

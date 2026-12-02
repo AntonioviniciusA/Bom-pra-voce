@@ -164,8 +164,10 @@ function drawPageBackground(ctx, assets, blackFriday) {
 }
 
 function drawHeader(ctx, campaign, assets, blackFriday) {
+  if (campaign.themeProfile?.accent) { ctx.fillStyle=campaign.themeProfile.accent; ctx.fillRect(0,0,PAGE_WIDTH,242); }
   if (assets.background) drawCover(ctx, assets.background, 0, 0, PAGE_WIDTH, 242);
   ctx.fillStyle = 'rgba(20, 0, 31, .28)'; ctx.fillRect(0, 0, PAGE_WIDTH, 242);
+  if (assets.customArt) drawContained(ctx, assets.customArt, 1010, 12, 210, 210);
   if (assets.logo) drawContained(ctx, assets.logo, 48, 55, 350, 92);
   const phase = String(campaign.title || 'Ofertas').replace(/black friday/ig, '').trim() || 'Seleção';
   ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff'; ctx.font = `italic 800 44px "${FONT_FAMILY}", Arial, sans-serif`;
@@ -251,12 +253,12 @@ export async function createCampaignFlyerPdf(campaign, items = campaign.items ||
   const ctx = canvas.getContext('2d', {alpha:false}); if (!ctx) throw new Error('Este navegador não permite gerar o PDF.');
   for (let offset = 0; offset < items.length; offset += PRODUCTS_PER_PAGE) {
     const pageItems = items.slice(offset, offset + PRODUCTS_PER_PAGE);
-    const [logo, background, tag, megaphone, priceBrush, ...images] = await Promise.all([
+    const [logo, background, tag, megaphone, priceBrush, customArt, ...images] = await Promise.all([
       loadImage(logoUrl), blackFriday ? loadImage(blackFridayBackgroundUrl) : Promise.resolve(null),
       blackFriday ? loadImage(blackFridayTagUrl) : Promise.resolve(null), blackFriday ? loadImage(blackFridayMegaphoneUrl) : Promise.resolve(null),
-      loadImage(priceBrushUrl), ...pageItems.map(item => loadImage(item.product.image)),
+      loadImage(priceBrushUrl), campaign.themeProfile?.desktopArt?loadImage(campaign.themeProfile.desktopArt):Promise.resolve(null), ...pageItems.map(item => loadImage(item.product.image)),
     ]);
-    const assets = {logo, background, tag, megaphone, priceBrush};
+    const assets = {logo, background, tag, megaphone, priceBrush, customArt};
     try {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
       drawPageBackground(ctx, assets, blackFriday); drawHeader(ctx, campaign, assets, blackFriday);

@@ -6,6 +6,8 @@
 .product-offers__pagination{display:flex;align-items:center;justify-content:center;gap:18px;padding:8px 16px 20px;background:#fffdf8}.product-offers__pagination button{min-width:110px;padding:9px 16px;border:1px solid var(--purple);border-radius:22px;background:#fff;color:var(--purple)}.product-offers__pagination button:disabled{cursor:not-allowed;opacity:.45}.product-offers__pagination span{font-size:18px}@media(max-width:700px){.product-offers__pagination{gap:8px;padding:8px 8px 14px}.product-offers__pagination button{min-width:88px;padding:8px 10px}.product-offers__pagination span{font-size:15px}}
 @media(max-width:350px){.product-offers__headline h2{font-size:32px}.product-offer__photo{height:112px}.product-offers__awareness strong{font-size:18px}.product-offers__invitation strong{font-size:26px}.product-offer__price strong{font-size:41px}}
 .product-offers__heading{position:relative}.product-offers__heading> :not(.product-offers__theme-art){position:relative;z-index:1}.product-offers__theme-art{position:absolute;width:120px;height:120px;object-fit:contain;right:0;top:0;opacity:.75}.product-offers[data-theme="black-friday"] .product-offers__heading{background:#eee8f8}.product-offers[data-theme="natal"] .product-offers__heading{background:#fff8ec}.product-offers[data-theme="ano-novo"] .product-offers__heading{background:#fffbe7}.product-offers[data-theme="criancas"] .product-offers__theme-art{display:none}@media(max-width:700px){.product-offers__theme-art{width:85px;height:85px}}
+.product-offers[data-custom-theme="true"] .product-offers__heading{background:var(--theme-background)}
+.offer-story-card[data-custom-theme="true"]{position:relative;background:linear-gradient(155deg,var(--story-profile-accent),#230078 65%,#130035)}.offer-story-card__custom-art{position:absolute;top:90px;right:10px;width:74px;height:74px;object-fit:contain;pointer-events:none;opacity:.82}
 .product-offers__headline h2 em{font:inherit}.product-offers[data-theme="outubro-rosa"] .product-offers__headline h2 em{color:#d5006b}.product-offers[data-theme="criancas"] .product-offers__headline h2 em{color:#0077d4}
 .product-offers[data-theme="outubro-rosa"] .product-offers__headline p{display:inline-block;background:url("../../images/offer-themes/compartilhados/data-pincel-rosa-v2.webp") center/100% 100% no-repeat;color:white;padding:6px 20px;font-size:24px}.product-offers[data-theme="criancas"] .product-offers__headline p{color:#230078}@media(max-width:700px){.product-offers[data-theme="outubro-rosa"] .product-offers__headline p{font-size:21px;padding:5px 18px}}
 @media(min-width:1101px){.product-offer__photo{height:270px}}@media(max-width:700px){.product-offers__footer{grid-template-columns:1fr 1fr 30px;gap:4px}.product-offers__share-all{grid-column:auto;padding:6px;width:30px;height:30px;box-shadow:none}.product-offers__share-all span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.product-offers__share-all svg{width:19px}.product-offers__invitation p{font-size:12px}.product-offers__invitation strong{font-size:28px}.product-offers__awareness img{width:29px}.product-offers__awareness strong{font-size:20px}.product-offers__awareness p{font-size:13px}.product-offers__disclaimer{grid-column:1/-1}}
@@ -236,16 +238,17 @@ body.offer-story-open{overflow:hidden}
   .product-offers__mobile-feature .product-offer__photo{height:clamp(170px,32vh,300px)}
   .product-offers__open-stories{margin-top:12px;min-height:44px;border:0;border-radius:20px;background:#fff200;color:#230078;padding:8px 16px;font-weight:900}
   .product-offers--public .product-offers__heading{padding-top:max(12px,env(safe-area-inset-top));isolation:isolate}
-  .product-offers--public .product-offers__inner{background-size:100% 100%}
+  .product-offers--public .product-offers__inner{background-size:cover}
 }
 @media (max-width:767px){
-  .product-offers--public[data-theme="natal"] .product-offers__inner{background:#35004c url('../../images/offer-themes/natal/moldura-natalina-original.png') center/100% 100% no-repeat}
+  .product-offers--public[data-theme="natal"] .product-offers__inner{background:#35004c url('../../images/offer-themes/natal/moldura-natalina-original.png') center top/cover no-repeat}
   .product-offers--public[data-theme="natal"] .product-offers__heading,
   .product-offers--public[data-theme="natal"] .offer-stories{background:transparent}
   .product-offers--public[data-theme="natal"] .offer-stories__rail{padding-inline:16px}
   .product-offers--public[data-theme="natal"] .product-offers__mobile-feature{padding-bottom:max(80px,env(safe-area-inset-bottom))}
 }
-.offer-story-viewer--natal .offer-story-card{background:#35004c url('../../images/offer-themes/natal/moldura-natalina-original.png') center/100% 100% no-repeat}
+.offer-story-viewer--natal .offer-story-card{background:#35004c url('../../images/offer-themes/natal/moldura-natalina-original.png') center/cover no-repeat}
+.offer-story-viewer--natal .offer-story-card__period{display:block;margin-top:5px;color:#fff;font-size:.8em}
 
 /* O acesso aos detalhes ocupa o canto oposto ao compartilhamento. */
 .product-offer .product-offer__details{margin:0}

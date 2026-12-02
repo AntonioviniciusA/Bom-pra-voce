@@ -1,6 +1,7 @@
-const { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, powerMonitor, safeStorage, shell } = require("electron");
 const path = require("node:path");
 const { createAssistantController } = require("./assistant.cjs");
+const { createAuthVault } = require("./auth-vault.cjs");
 
 function createWindow() {
   let closeState = "saved";
@@ -45,8 +46,10 @@ function createWindow() {
     return { action: "deny" };
   });
 
-  createAssistantController({ app, ipcMain, window });
+  const assistantController = createAssistantController({ app, ipcMain, window });
+  const disposeAuthVault = createAuthVault({ app, ipcMain, safeStorage, window });
   const lockScreenListener = () => {
+    assistantController.disableVisualInspection();
     if (!window.isDestroyed()) window.webContents.send("bpv-lock-screen");
   };
   powerMonitor.on("lock-screen", lockScreenListener);
@@ -72,6 +75,7 @@ function createWindow() {
     if (choice === 1) { allowClose = true; window.close(); }
   });
   window.on("closed", () => {
+    disposeAuthVault();
     ipcMain.removeListener("bpv-close-state", closeStateListener);
     powerMonitor.removeListener("lock-screen", lockScreenListener);
   });

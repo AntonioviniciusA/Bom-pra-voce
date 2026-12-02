@@ -47,11 +47,12 @@ function campaignBaseIssues(c) {
 function campaignItemIssues(item,c,catalog,campaignBarcodes=new Set()) {
  const issues=[];
  const realDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
- const p=catalog.find(p=>p.id===item.productId);if(!p){issues.push('Produto não encontrado');return issues;}
+ const original=catalog.find(p=>p.id===item.productId);if(!original){issues.push('Produto não encontrado');return issues;}
+ const p=campaignProduct(item,original);
  for(const message of productIssues(p)) issues.push(`${p.name||p.code}: ${message}`);
  for(const barcode of productBarcodes(p)){const normalized=barcode.padStart(14,'0');if(campaignBarcodes.has(normalized))issues.push(`${p.name}: GTIN repetido em outro produto da campanha`);campaignBarcodes.add(normalized);}
  if(!item.noExpiry&&!item.expiresOn) issues.push(`${p.name}: informe o vencimento representativo da embalagem/lote ou marque sem vencimento`);
- else if(!item.noExpiry&&(!realDate(item.expiresOn)||item.expiresOn<c.endDate)) issues.push(`${p.name}: o vencimento do lote deve ser uma data válida igual ou posterior ao fim da campanha`);
+ else if(!item.noExpiry&&(!realDate(item.expiresOn)||item.expiresOn<c.startDate)) issues.push(`${p.name}: o vencimento do lote deve ser uma data válida igual ou posterior ao início da campanha`);
  if(!Number.isSafeInteger(item.priceCents)||item.priceCents<=0) issues.push(`${p.name}: informe um preço válido`);
  if(!['un','kg','L','pacote'].includes(item.unit)) issues.push(`${p.name}: confira a unidade`);
  return issues;
@@ -78,4 +79,5 @@ export function campaignPublicationPlan(c,catalog) {
  if(!readyItems.length) blockingIssues.push('Nenhum produto está pronto para publicação');
  return {blockingIssues,readyItems,pendingItems};
 }
-export function campaignPreview(c,catalog){return {...c,items:c.items.map(item=>{const product=catalog.find(p=>p.id===item.productId);return {...item,product:product?{...product,imageRevision:product.imageRevision||`revision-${product.revision}`} : product};}).filter(i=>i.product)};}
+export function campaignProduct(item,product){return item.imageOverride?{...product,...item.imageOverride}:product;}
+export function campaignPreview(c,catalog){return {...c,items:c.items.map(item=>{const original=catalog.find(p=>p.id===item.productId);const product=original&&campaignProduct(item,original);return {...item,product:product?{...product,imageRevision:product.imageRevision||`revision-${product.revision}`} : product};}).filter(i=>i.product)};}

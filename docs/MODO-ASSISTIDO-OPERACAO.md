@@ -1,5 +1,23 @@
 # Modo assistido do painel local
 
+## Acesso de desenvolvimento por uma hora
+
+No login, **Manter acesso por 1 hora (desenvolvimento)** é opcional. A sessão é salva criptografada com a proteção do Windows e pode ser recuperada após reiniciar o app somente até completar uma hora do login. **Sair** remove a sessão salva. O app não grava senha nem código do autenticador.
+
+Enquanto esse modo estiver ativo, leituras e edições locais continuam disponíveis, mas envios de alterações ao servidor ficam bloqueados. Use **Autorizar envios** no cabeçalho e informe o código do autenticador. Essa autorização dura até uma hora na janela atual; reiniciar o app a revoga. Rascunhos e produtos editados permanecem locais enquanto o envio está bloqueado. A autorização de envios é separada da autorização do modo assistido e da inspeção visual.
+
+## Inspeção visual de desenvolvimento
+
+Em **Configurações**, use **Autorizar modo assistido** e informe o código do autenticador. Depois, marque separadamente **Autorizar inspeção visual de desenvolvimento nesta sessão**. O primeiro botão apenas abre a autorização do modo assistido; ele não autoriza a captura. A permissão visual fica desativada por padrão e é revogada ao desconectar, bloquear o computador ou fechar o app. O comando só captura a janela visível do painel pelo canal local autenticado do modo assistido. Não abre o painel na rede nem publica dados.
+
+Para salvar uma captura local, com o painel aberto e a permissão marcada:
+
+```powershell
+node painel-local/scripts/assistant-client.mjs '{"action":"capture-screen"}' 'D:\GitHub\Bom-pra-voce\output\inspecao-painel.png'
+```
+
+O comando retorna somente caminho e dimensões; a imagem fica no arquivo informado. Confira a tela antes de compartilhar a captura, pois ela pode incluir dados de produtos ou da conta. Se a permissão estiver desligada, a resposta é `VISUAL_INSPECTION_NOT_AUTHORIZED`.
+
 Guia operacional permanente para continuar cadastros sem redescobrir o fluxo. Este documento descreve somente a operação local; salvar produto ou campanha não publica no site.
 
 ## Localização fixa
@@ -13,6 +31,31 @@ Guia operacional permanente para continuar cadastros sem redescobrir o fluxo. Es
 - Imagens rejeitadas ou sem correspondência: `imagens-produtos-cadastro/2026-11-03/REVISAR/`
 - Registro de defeitos: `docs/BUGS-MODO-ASSISTIDO.md`
 
+## Navegação para inspeção
+
+A partir da raiz do repositório, com o modo assistido autorizado, use os comandos abaixo para trocar de tela sem criar, salvar ou publicar dados. A navegação preserva rascunhos. A ação de captura exige adicionalmente a permissão de inspeção visual em **Configurações**.
+
+```powershell
+node painel-local/scripts/assistant-client.mjs '{"action":"navigate-calendar"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"calendar-month","direction":"next"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"navigate-campaigns"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"campaign-list-page","direction":"next"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"open-campaign","title":"Natal à mesa"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"navigate-campaign-section","section":"period"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"open-theme-library"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"scroll-content","direction":"end"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"open-theme-editor"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"open-image-editor"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"close-image-editor"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"close-theme-library"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"scroll-content","direction":"start"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"capture-viewport","width":390,"height":844}' 'D:\GitHub\Bom-pra-voce\output\painel-mobile.png'
+```
+
+`open-campaign` só abre uma campanha com título exato e único visível na página atual. `section` aceita `period`, `theme`, `products` ou `review`; `scroll-content` aceita `start`, `end`, `up` ou `down`. `calendar-month` aceita `previous`, `next` ou `today`; `campaign-list-page` aceita `previous` ou `next`. Esses comandos apenas navegam. O comando `status` informa página, seção e posição vertical. Ações manuais pausam os comandos por alguns segundos.
+
+`open-theme-library` e `close-theme-library` abrem e fecham o seletor, sem escolher tema. Com o modal aberto, `scroll-content` rola a área interna do modal; com o editor de imagens aberto, rola o editor. `open-theme-editor` abre o formulário de um tema novo, `open-image-editor` abre a escolha de arte, e `close-image-editor` fecha somente esse editor. Esses comandos não salvam ou aplicam imagens e temas. `capture-viewport` exige a permissão visual, emula temporariamente o tamanho informado (320–1920 × 480–1920), captura o PNG e restaura a tela original. A emulação não altera permanentemente o tamanho da janela nem substitui teste em dispositivo físico.
+
 ## Regras que não devem ser redescobertas
 
 1. A sessão assistida dura uma hora e exige AAL2 recente.
@@ -25,7 +68,7 @@ Guia operacional permanente para continuar cadastros sem redescobrir o fluxo. Es
 8. Somente `cancel-product` ou o botão **Cancelar** descarta o rascunho.
 9. Produto duplicado deve ser identificado pelo GTIN/código; nunca sobrescrever para contornar a validação.
 10. Nenhuma ação do modo assistido publica campanha, altera preço ou confirma foto como revisada.
-11. Antes de iniciar um lote, `status` deve retornar `assistantVersion: 3`. Ausência ou versão diferente significa que o painel aberto usa um build antigo: reiniciar antes de operar.
+11. Antes de iniciar um lote, `status` deve retornar `assistantVersion: 5`. Ausência ou versão diferente significa que o painel aberto usa um build antigo: reiniciar antes de operar.
 12. `assistantScript` já é um template literal. Não usar crases ou `${...}` dentro do JavaScript incorporado sem escape; preferir concatenação e executar `node --check electron/assistant.cjs` antes de reiniciar o painel.
 13. No cadastro automatizado, anexar e processar a imagem antes de preencher `imageSource`. O processamento atualiza o estado do produto e uma origem preenchida cedo demais pode ser substituída pelo estado anterior.
 14. `USER_ACTIVE` significa que aquela ação não foi executada. Repetir somente a ação recusada depois de `userActive: false`.
@@ -53,7 +96,7 @@ Categorias aceitas: `hortifruti`, `acougue`, `mercearia`, `bebidas`, `limpeza`, 
 
 Antes de preencher:
 
-- `assistantVersion` deve ser `3`;
+- `assistantVersion` deve ser `5`;
 - `page` deve ser `Produtos`;
 - `form` deve ser `null`;
 - registrar o `catalogCount` inicial.

@@ -3,13 +3,17 @@ import { createClient } from "@supabase/supabase-js";
 import { apiConfig, AdminApiError } from "./config";
 import {logPanelError} from './diagnostics';
 import {validateProductCampaign} from '../../../supabase/functions/_shared/productCampaign.ts';
+import {authStorage,setRememberDevice} from './authStorage';
+import {developmentWriteAllowed,isServerWrite} from './developmentWrites';
+
+export {setRememberDevice};
 
 let client;
 function supabase() {
   const config = apiConfig();
   if (!config.ready) throw new AdminApiError("UNAVAILABLE", "Configure a conexão do Supabase para usar o painel.");
   if (!client) client = createClient(config.url, config.key, {
-    auth: { storage: sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+    auth: { storage: authStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
   return client;
 }
@@ -58,6 +62,7 @@ export async function getAuthState() {
 export async function clearAdminToken() {
   const { error } = await supabase().auth.signOut({ scope: "local" });
   if (error) throw authError(error, "Não foi possível sair.", 'sign-out');
+  await setRememberDevice(false);
 }
 
 export async function enrollMfa() {
@@ -99,7 +104,8 @@ export async function authorizeAssistant(code) {
 }
 
 async function request(path, options = {}) {
-  const {onSending,...fetchOptions}=options;
+  const {onSending,quietUnsupported=false,...fetchOptions}=options;
+  if (isServerWrite(path,fetchOptions) && !developmentWriteAllowed()) throw new AdminApiError('SEND_NOT_AUTHORIZED','Envios ao servidor bloqueados neste modo. Autorize com o código do autenticador.');
   const config = apiConfig();
   if (!config.ready) throw new AdminApiError("UNAVAILABLE", "Configure a conexão do Supabase para usar o painel.");
   const { data, error } = await supabase().auth.getSession();
@@ -117,7 +123,8 @@ async function request(path, options = {}) {
     const friendly=response.status>=500?'O serviço falhou. Tente novamente em instantes.':guidance[response.status]||message;
     const problem=new AdminApiError(response.status === 401 ? "AUTH" : "REQUEST", friendly, response.status);
     problem.remoteCode=remoteCode;problem.requestId=response.headers?.get?.('x-request-id')||undefined;
-    logPanelError('api-request',problem);throw problem;
+    if (!(quietUnsupported && response.status===400 && ['INVALID_REQUEST','INVALID_ACTION'].includes(remoteCode))) logPanelError('api-request',problem);
+    throw problem;
   }
   return response;
 }
@@ -143,6 +150,18 @@ async function requestJson(path, options) {
 }
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+export async function productCampaignDraftRequest(action,draft,expectedRevision=0){
+  const body=action==='list'?{action:'draft_list'}:action==='delete'?{action:'draft_delete',campaign_id:draft.id,expected_revision:expectedRevision}:{action:'draft_save',campaign_id:draft.id,expected_revision:expectedRevision,draft};
+  return requestJson('/functions/v1/product-showcase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),quietUnsupported:true});
+}
+export async function uploadCampaignImage(image){
+  const prepared=await prepareCampaignImages({items:[{product:{...image,name:'Imagem da campanha'}}]},async payload=>{
+    const binary=payload instanceof Blob;
+    return requestJson('/functions/v1/product-showcase',{method:'POST',headers:{'Content-Type':binary?payload.type:'application/json'},body:binary?payload:JSON.stringify(payload)});
+  });
+  const product=prepared.items[0].product;
+  return {image:product.image,imageSmall:product.imageSmall};
+}
 const publicCampaignSnapshot=snapshot=>{
  const {id:_id,revision:_revision,state:_state,...campaign}=snapshot||{};
  return canonical({...campaign,items:(campaign.items||[]).map(item=>({...item,product:Object.fromEntries(Object.entries(item.product||{}).filter(([key])=>!['imageSource','imageAuthorized','imageApproved','noGtinReason'].includes(key)))}))});
@@ -152,6 +171,11 @@ export const samePublishedCampaign=(left,right)=>Boolean(left&&right)&&JSON.stri
 export async function productCampaignRequest(action, campaign, expectedRevision=0, onProgress, remoteSnapshot) {
   if(action==='publish'){
     onProgress?.('Validando a lista final de produtos…',8);
+    if(campaign.themeProfile){
+      const themeProfile={...campaign.themeProfile};
+      for(const slot of ['desktopArt','mobileArt','storyArt'])if(themeProfile[slot]?.startsWith('data:'))themeProfile[slot]=(await uploadCampaignImage({image:themeProfile[slot]})).image;
+      campaign={...campaign,themeProfile};
+    }
     try{campaign={id:campaign.id,...validateProductCampaign(campaign,apiConfig().url)};}
     catch(cause){const problem=new AdminApiError('INVALID_LOCAL_CAMPAIGN',cause?.message||'A lista final contém dados incompatíveis com a publicação.');problem.cause=cause;throw problem;}
     campaign=await prepareCampaignImages(campaign,async payload=>{

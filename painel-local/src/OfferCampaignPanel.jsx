@@ -29,7 +29,6 @@ import {
   productDescription,
   productFragrances,
 } from "../../bom-pra-voce-novo/src/Components/ProductOffers/productIdentity";
-import { prepareNovemberCampaigns } from "../../bom-pra-voce-novo/src/Components/ProductOffers/novemberCampaign";
 import {
   seasonalTheme,
   seasonalThemes,
@@ -46,6 +45,9 @@ import CampaignItemsTable from "./CampaignItemsTable";
 import ProductPreview from "./ProductPreview";
 import ProductPublication from "./ProductPublication";
 import SeasonalThemePicker from "./SeasonalThemePicker";
+import ImageLibraryEditor from "./ImageLibraryEditor";
+import ThemeManager from "./ThemeManager";
+import { campaignPeriodTemplates } from "./campaignPeriodTemplates";
 import "./OfferCampaignPanel.css";
 import "./OfferCampaignDesktop.css";
 import "./ProductEditor.css";
@@ -93,6 +95,7 @@ const blankCampaign = () => ({
   startDate: "",
   endDate: "",
   conditions: "Enquanto durarem os estoques.",
+  priority: 50,
   items: [],
 });
 const comparable = (value) => JSON.stringify({ ...value, revision: 0 });
@@ -106,6 +109,7 @@ const overlaps = (a, b) =>
   b.endDate &&
   a.startDate <= b.endDate &&
   b.startDate <= a.endDate;
+const productConflict = (a, b) => overlaps(a, b) && a.items?.some((item) => b.items?.some((other) => other.productId === item.productId));
 const monthTitle = (value) =>
   new Intl.DateTimeFormat("pt-BR", {
     month: "long",
@@ -151,18 +155,18 @@ function useLocalWorkspace() {
       clearTimeout(timerRef.current);
     };
   }, []);
-  const persist = useCallback(() => {
+  const persist = useCallback((force=false) => {
     const operation = chainRef.current
       .catch(() => {})
       .then(async () => {
         const snapshot = workspaceRef.current;
-        if (comparable(snapshot) === persistedRef.current) return snapshot;
+        if (!force && comparable(snapshot) === persistedRef.current) return snapshot;
         if (mountedRef.current)
           setSaveState((state) => ({ ...state, status: "saving", error: "" }));
         try {
           const saved = await saveWorkspace(snapshot);
           persistedRef.current = comparable(saved);
-          const next = { ...workspaceRef.current, revision: saved.revision };
+          const next = { ...workspaceRef.current, revision: saved.revision, campaigns: workspaceRef.current === snapshot ? saved.campaigns : workspaceRef.current.campaigns };
           workspaceRef.current = next;
           if (mountedRef.current) {
             setWorkspace(next);
@@ -221,40 +225,22 @@ function SaveStatus({ state, onRetry }) {
     </div>
   );
 }
-function Steps({ step }) {
-  return (
-    <ol className="offer-steps" aria-label="Etapas da campanha">
-      {["Produtos", "Conferência", "Publicação"].map((label, index) => (
-        <li
-          className={
-            step === index + 1 ? "active" : step > index + 1 ? "done" : ""
-          }
-          key={label}
-        >
-          <span>{step > index + 1 ? "✓" : index + 1}</span>
-          {label}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function CampaignList({ workspace, onOpen, onPrepare, onNew, onCatalog }) {
-  const campaigns = [...workspace.campaigns].sort((a, b) =>
+function CampaignList({ workspace, onOpen, onDuplicate, onDelete, onRetryDelete, onSync, onCalendar }) {
+  const [listPage, setListPage] = useState(1);
+  const campaigns = workspace.campaigns.filter(c=>!c.pendingDelete).sort((a, b) =>
     (a.startDate || "").localeCompare(b.startDate || ""),
   );
+  const pageCount = Math.max(1, Math.ceil(campaigns.length / 4));
+  const currentPage = Math.min(listPage, pageCount);
   return (
-    <div className="offer-page">
-      <header className="offer-page-head offer-page-head--list">
-        <div><h1>Campanhas</h1><p>Novembro de 2026</p></div>
-        {!campaigns.length && <button className="offer-primary" onClick={onPrepare}>Preparar novembro</button>}
-      </header>
+    <div className="offer-page offer-page--campaign-list">
+      <h1 className="sr-only">Campanhas</h1>
       <div className="offer-warning">
-        <Clock3 /><strong>Estado no site ainda não conferido.</strong>
-        <button className="offer-secondary">Conferir no site</button>
+        <Clock3 /><strong>Rascunhos salvos neste computador e sincronizados após autorização de envios. Confira a publicação na Conferência de cada campanha.</strong><button type="button" className="offer-secondary" onClick={onSync}>Sincronizar todos os pendentes</button>
       </div>
+      {workspace.campaigns.some(c=>c.pendingDelete)&&<div className="offer-warning" role="status"><Clock3/><strong>Exclusão no servidor pendente para {workspace.campaigns.filter(c=>c.pendingDelete).length} rascunho(s).</strong><button className="offer-secondary" onClick={onRetryDelete}>Tentar sincronizar</button></div>}
       <div className="offer-campaigns">
-        {campaigns.map((c) => {
+        {campaigns.slice((currentPage - 1) * 4, currentPage * 4).map((c) => {
           const theme = seasonalTheme(c.theme_key);
           return (
             <article className="offer-campaign-card" key={c.id}>
@@ -265,10 +251,9 @@ function CampaignList({ workspace, onOpen, onPrepare, onNew, onCatalog }) {
                   <CalendarDays /> {day(c.startDate)} a {day(c.endDate)}
                 </p>
                 <span className="offer-badge"><FileText size={17}/> Rascunho local</span>
+                {c.syncError && <small role="status">{c.syncError}</small>}
               </div>
-              <button className="offer-primary" onClick={() => onOpen(c.id)}>
-                Abrir campanha <ArrowRight />
-              </button>
+              <div className="offer-campaign-actions"><button className="offer-primary" onClick={() => onOpen(c.id)}>Abrir campanha <ArrowRight /></button><button className="offer-secondary" onClick={() => onDuplicate(c.id)}>Duplicar rascunho</button><button className="offer-secondary" onClick={() => onDelete(c.id)}>Apagar rascunho</button></div>
             </article>
           );
         })}
@@ -276,19 +261,12 @@ function CampaignList({ workspace, onOpen, onPrepare, onNew, onCatalog }) {
           <div className="offer-empty">
             <Tag />
             <h2>Nenhuma campanha local</h2>
-            <p>Prepare novembro ou crie uma campanha usando um tema pronto.</p>
+            <p>Escolha um período pronto no Calendário ou crie um rascunho.</p>
+            <button className="offer-secondary" onClick={onCalendar}>Abrir calendário</button>
           </div>
         )}
       </div>
-      <footer className="offer-page-footer">
-        <div>
-          <h2>Outras campanhas</h2>
-          <p>Explore nosso catálogo de temas prontos e crie novas campanhas quando quiser.</p>
-        </div>
-        <div>
-          <button className="offer-secondary" onClick={onNew}>Ver catálogo de temas prontos <ArrowRight/></button>
-        </div>
-      </footer>
+      {pageCount > 1 && <nav className="offer-list-pagination" aria-label="Páginas de campanhas"><button type="button" disabled={currentPage === 1} onClick={() => setListPage(currentPage - 1)}>Anterior</button><span>Página {currentPage} de {pageCount}</span><button type="button" disabled={currentPage === pageCount} onClick={() => setListPage(currentPage + 1)}>Próxima</button></nav>}
     </div>
   );
 }
@@ -297,9 +275,15 @@ function CampaignEditor({
   campaign,
   catalog,
   campaigns,
+  themes,
+  media,
   onChange,
   onCatalog,
   onEdit,
+  onEditImage,
+  onSaveTheme,
+  onDeleteTheme,
+  onAddLibraryImage,
   onMove,
   onReview,
   onBack,
@@ -309,7 +293,30 @@ function CampaignEditor({
   onReuseCampaign,
   focusTarget,
   onFocusHandled,
+  editorSection,
+  onSectionChange,
 }) {
+  const [stepError, setStepError] = useState("");
+  const [themeOpen, setThemeOpen] = useState(false);
+  const themeTriggerRef = useRef(null);
+  useEffect(() => {
+    if (!themeOpen) return undefined;
+    const dialog = document.querySelector('.offer-theme-modal__card');
+    const onKey = (event) => {
+      if (document.querySelector('.image-editor-overlay')) return;
+      if (event.key === 'Escape') { setThemeOpen(false); return; }
+      if (event.key !== 'Tab') return;
+      const focusable = [...dialog.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    dialog?.querySelector('button')?.focus();
+    return () => { document.removeEventListener('keydown', onKey); themeTriggerRef.current?.focus(); };
+  }, [themeOpen]);
   const [reuseSourceId, setReuseSourceId] = useState("");
   const [reuseMessage, setReuseMessage] = useState("");
   const campaignIndex = campaigns.findIndex((item) => item.id === campaign.id);
@@ -327,7 +334,24 @@ function CampaignEditor({
       ),
     );
   const theme = seasonalTheme(campaign.theme_key),
-    conflicts = campaigns.filter((other) => overlaps(campaign, other));
+    conflicts = campaigns.filter((other) => productConflict(campaign, other));
+  const periodReady = Boolean(campaign.title.trim() && campaign.startDate && campaign.endDate && campaign.endDate >= campaign.startDate);
+  const sections = ["period", "theme", "products", "review"];
+  const sectionIndex = sections.indexOf(editorSection);
+  const navigate = (section) => {
+    if (sectionIndex === 0 && sections.indexOf(section) > 0 && !periodReady) {
+      setStepError("Informe nome, início e fim válidos para continuar.");
+      return;
+    }
+    setStepError("");
+    if (section === "review") onReview();
+    else onSectionChange(section);
+  };
+  useEffect(() => {
+    const area = document.querySelector('.offer-panel > .offer-page');
+    if (area) area.scrollTop = 0;
+    document.querySelector('.offer-wizard-content:not([hidden]) h2')?.focus();
+  }, [editorSection]);
   const reuse = () => {
     const result = onReuseCampaign(reuseSourceId);
     if (!result) return;
@@ -338,7 +362,7 @@ function CampaignEditor({
     );
   };
   return (
-    <div className="offer-page">
+    <div className="offer-page offer-page--wizard">
       <div className="offer-breadcrumb"><button onClick={onBack}>Campanhas</button><span>/</span><strong>{campaign.title.split(" ")[0]}</strong></div>
       <header className="offer-campaign-head">
         <div>
@@ -350,15 +374,25 @@ function CampaignEditor({
               {day(campaign.endDate)}
             </p>
             <SaveStatus state={saveState} onRetry={onRetry} />
+            {campaign.syncError && <small role="status">{campaign.syncError}</small>}
           </div>
         </div>
-        <Steps step={1} />
+        <span className="offer-wizard-progress">Etapa {sectionIndex + 1} de 4</span>
       </header>
+      <nav className="offer-editor-nav offer-wizard-nav" aria-label="Etapas da campanha">
+        <button type="button" aria-current={editorSection === "period" ? "step" : undefined} onClick={() => navigate("period")}><span>1</span> Período</button>
+        <button type="button" aria-current={editorSection === "theme" ? "step" : undefined} onClick={() => navigate("theme")}><span>2</span> Tema visual</button>
+        <button type="button" aria-current={editorSection === "products" ? "step" : undefined} onClick={() => navigate("products")}><span>3</span> Produtos</button>
+        <button type="button" onClick={() => navigate("review")}><span>4</span> Conferência</button>
+      </nav>
+      {stepError && <p className="offer-wizard-error" role="alert">{stepError}</p>}
       <section
-        className="offer-settings offer-settings--open offer-settings--campaign"
+        className="offer-settings offer-settings--open offer-settings--campaign offer-wizard-content"
         aria-labelledby="campaign-data-title"
+        hidden={editorSection !== "period"}
       >
-        <h2 id="campaign-data-title">Dados da campanha</h2>
+        <h2 id="campaign-data-title" tabIndex={-1}>Período da campanha</h2>
+        <p className="offer-wizard-intro">Defina quando a campanha poderá aparecer. Salvar o rascunho não publica ofertas.</p>
         <div className="offer-form-grid">
           <label>
             Nome operacional
@@ -382,6 +416,11 @@ function CampaignEditor({
             <small>Define a finalidade, não a aparência.</small>
           </label>
           <label>
+            Prioridade de exibição
+            <input type="number" min="0" max="100" value={campaign.priority ?? 50} onChange={(e) => onChange({ priority: Number(e.target.value) })} />
+            <small>0 a 100. Campanhas simultâneas aparecem primeiro pela maior prioridade.</small>
+          </label>
+          <label>
             Início da campanha
             <input
               type="date"
@@ -400,6 +439,9 @@ function CampaignEditor({
             />
             <small>Dia final incluído</small>
           </label>
+          {campaign.startDate && campaign.endDate && campaign.endDate < campaign.startDate && (
+            <p className="offer-error wide" role="alert">O fim deve ser igual ou posterior ao início. Ajuste uma das datas antes de publicar.</p>
+          )}
           <label className="wide">
             Condições
             <textarea
@@ -407,18 +449,12 @@ function CampaignEditor({
               onChange={(e) => onChange({ conditions: e.target.value })}
             />
           </label>
-          <div className="wide">
-            <SeasonalThemePicker
-              value={campaign.theme_key}
-              onChange={(theme_key) => onChange({ theme_key })}
-            />
-          </div>
         </div>
         {conflicts.length > 0 && (
           <div className="offer-error">
             <TriangleAlert />
             <div>
-              <strong>Conflito de período no planejamento</strong>
+              <strong>Conflito de produto no planejamento</strong>
               <p>
                 Este rascunho se sobrepõe a{" "}
                 {conflicts
@@ -427,16 +463,14 @@ function CampaignEditor({
                       `${c.title} (${day(c.startDate)} a ${day(c.endDate)})`,
                   )
                   .join(", ")}
-                . A publicação será bloqueada enquanto houver sobreposição.
+                . O mesmo produto não pode ser publicado nas duas campanhas ao mesmo tempo.
               </p>
             </div>
           </div>
         )}
-        <p className="offer-help">
-          Salvar o rascunho não publica. O tipo e o tema são independentes:
-          campanhas do mesmo tipo podem usar temas diferentes.
-        </p>
       </section>
+      {editorSection === "theme" && <section className="offer-wizard-content offer-wizard-theme" aria-labelledby="campaign-theme-title"><h2 id="campaign-theme-title" tabIndex={-1}>Tema visual</h2><p className="offer-wizard-intro">O tema define a aparência; produtos, preços e período continuam independentes.</p><div className="offer-wizard-selected-theme">{theme&&<img src={theme.thumbnail} alt=""/>}<div><strong>{campaign.themeProfile?.name||theme?.label||'Tema a definir'}</strong><span>Prévia e opções de tema disponíveis na biblioteca.</span></div><button ref={themeTriggerRef} type="button" className="offer-secondary" onClick={()=>setThemeOpen(true)}>Escolher tema</button></div>{themeOpen&&<div className="offer-theme-modal" role="dialog" aria-modal="true" aria-labelledby="offer-theme-modal-title"><div className="offer-theme-modal__card"><header><h2 id="offer-theme-modal-title">Escolher tema visual</h2><button type="button" className="offer-secondary" onClick={()=>setThemeOpen(false)}>Fechar</button></header><SeasonalThemePicker value={campaign.theme_key} onChange={(theme_key)=>{onChange({theme_key,themeProfile:null});setThemeOpen(false);}}/><ThemeManager themes={themes||[]} selectedId={campaign.themeProfile?.id} onSave={onSaveTheme} onDelete={onDeleteTheme} onApply={profile=>{onChange({theme_key:profile.baseKey,themeProfile:profile});setThemeOpen(false);}} assets={media||[]} catalog={catalog} onAddAsset={onAddLibraryImage}/></div></div>}</section>}
+      {editorSection === "products" && <div className="offer-wizard-content">
       {reusableCampaigns.length > 0 && (
         <section className="campaign-reuse" aria-labelledby="campaign-reuse-title">
           <div>
@@ -473,7 +507,7 @@ function CampaignEditor({
       )}
       <section className="offer-section-head">
         <div>
-          <h2>Produtos da campanha</h2>
+          <h2 tabIndex={-1}>Produtos da campanha</h2>
           <p>
             Adicione os produtos que farão parte desta campanha.
           </p>
@@ -491,6 +525,7 @@ function CampaignEditor({
         onChange={onChange}
         onAdd={onCatalog}
         onEdit={onEdit}
+        onEditImage={onEditImage}
         onMove={onMove}
         onReviewPhoto={onReviewPhoto}
         focusTarget={focusTarget}
@@ -501,12 +536,33 @@ function CampaignEditor({
         <div><strong>Condições</strong><p>{campaign.conditions || "Defina os produtos, preços e unidades de venda que farão parte desta campanha."}</p></div>
       </section>
       <div className="offer-computer-note"><Monitor/> Alterações são salvas automaticamente neste computador. Publicar exige confirmação.</div>
+      </div>}
+      <footer className="offer-wizard-actions">
+        {sectionIndex > 0 && <button type="button" className="offer-secondary" onClick={() => navigate(sections[sectionIndex - 1])}><ArrowLeft/> Etapa anterior</button>}
+        <span>Rascunho salvo automaticamente. Nenhuma campanha é publicada ao avançar.</span>
+        <button type="button" className="offer-primary" onClick={() => navigate(sections[sectionIndex + 1])}>{editorSection === "products" ? "Conferir campanha" : editorSection === "period" ? "Continuar para tema" : "Continuar para produtos"}<ArrowRight/></button>
+      </footer>
     </div>
   );
 }
 
 function CampaignCalendar({ campaigns, onOpen, onNew }) {
   const [themeChoice, setThemeChoice] = useState('padrao');
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const presetsTriggerRef = useRef(null);
+  useEffect(() => {
+    if (!presetsOpen) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setPresetsOpen(false);
+      if (event.key !== 'Tab') return;
+      const buttons = [...document.querySelectorAll('.calendar-presets button:not([disabled])')];
+      if (event.shiftKey && document.activeElement === buttons[0]) { event.preventDefault(); buttons.at(-1)?.focus(); }
+      else if (!event.shiftKey && document.activeElement === buttons.at(-1)) { event.preventDefault(); buttons[0]?.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    document.querySelector('.calendar-presets button')?.focus();
+    return () => { document.removeEventListener('keydown', onKey); presetsTriggerRef.current?.focus(); };
+  }, [presetsOpen]);
   const first =
     campaigns.find((c) => c.startDate)?.startDate?.slice(0, 7) ||
     new Date()
@@ -528,16 +584,22 @@ function CampaignCalendar({ campaigns, onOpen, onNew }) {
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
   return (
     <div className="offer-page offer-calendar">
-      <header className="offer-page-head">
-        <div>
-          <h1>Calendário de campanhas</h1>
-          <p>Planejamento por datas · Horário de Brasília</p>
-        </div>
+      <header className="offer-page-head offer-calendar-actions">
+        <h1 className="sr-only">Calendário de campanhas</h1>
+        <button type="button" ref={presetsTriggerRef} className="offer-secondary" onClick={() => setPresetsOpen(true)}>Períodos prontos: Natal e Ano Novo</button>
         <button className="offer-primary" onClick={() => onNew(`${month}-01`,themeChoice)}>
           <Plus /> Criar rascunho
         </button>
       </header>
-      <div className="calendar-theme-choice"><label>Tema do novo rascunho <select value={themeChoice} onChange={event=>setThemeChoice(event.target.value)}><option value="padrao">Oferta normal da loja</option>{seasonalThemes.filter(theme=>theme.key!=='padrao'&&theme.month===Number(month.slice(5,7))).map(theme=><option key={theme.key} value={theme.key}>{theme.label} (sugestão do calendário)</option>)}</select></label><p>A data sugere temas, mas não ativa nem publica uma campanha. Você pode mudar o tema depois.</p></div>
+      {presetsOpen && <div className="calendar-presets-overlay" onClick={() => setPresetsOpen(false)}>
+      <section className="calendar-presets" role="dialog" aria-modal="true" aria-label="Períodos prontos" onClick={(event) => event.stopPropagation()}>
+        <header><h2>Períodos prontos</h2><button type="button" className="offer-secondary" onClick={() => setPresetsOpen(false)}>Fechar</button></header>
+        <div className="calendar-presets__grid">{campaignPeriodTemplates.map((preset) => {
+          const existing = campaigns.find((item) => item.templateKey === preset.key);
+          return <article key={preset.key}><strong>{preset.title}</strong><span>{day(preset.startDate)} a {day(preset.endDate)} · {seasonalTheme(preset.themeKey)?.label}</span><small>Produtos e preços serão escolhidos por você.</small><button type="button" className="offer-secondary" onClick={() => existing ? onOpen(existing.id) : onNew(preset.startDate, preset.themeKey, preset)}>{existing ? 'Abrir rascunho' : `Preparar ${preset.title}`}</button></article>;
+        })}</div>
+      </section></div>}
+      <div className="calendar-theme-choice"><label>Tema do novo rascunho <select value={themeChoice} onChange={event=>setThemeChoice(event.target.value)}><option value="padrao">Oferta normal da loja</option>{seasonalThemes.filter(theme=>theme.key!=='padrao').map(theme=><option key={theme.key} value={theme.key}>{theme.label}{theme.month===Number(month.slice(5,7))?' (sugestão do calendário)':''}</option>)}</select></label><p>Todos os temas podem ser usados em qualquer data. A sugestão do mês não ativa nem publica uma campanha.</p></div>
       <div className="calendar-controls">
         <button aria-label="Mês anterior" onClick={() => shift(-1)}>
           <ArrowLeft />
@@ -564,7 +626,7 @@ function CampaignCalendar({ campaigns, onOpen, onNew }) {
           aria-label={`Campanhas de ${monthTitle(month)}`}
         >
           {visible.map((c) => {
-            const conflicts = campaigns.filter((other) => overlaps(c, other));
+            const conflicts = campaigns.filter((other) => productConflict(c, other));
             return (
               <article
                 key={c.id}
@@ -609,7 +671,7 @@ function CampaignCalendar({ campaigns, onOpen, onNew }) {
             "Ativa · vigente no servidor",
             "Encerrada · período finalizado",
             "Retirada · fora da vitrine",
-            "Conflito · períodos sobrepostos",
+            "Conflito · mesmo produto em períodos sobrepostos",
           ].map((label) => (
             <p key={label}>{label}</p>
           ))}
@@ -671,9 +733,9 @@ function Catalog({ catalog, campaign, onInclude, onEdit, onNew, onBack, onReview
     ),
   ];
   return (
-    <div className="offer-page">
-      <div className="offer-context">
-        {campaign ? (
+    <div className="offer-page offer-page--catalog">
+      {campaign && <div className="offer-context">
+        {(
           <>
             <Package />
             <span>
@@ -683,15 +745,10 @@ function Catalog({ catalog, campaign, onInclude, onEdit, onNew, onBack, onReview
               Voltar à campanha
             </button>
           </>
-        ) : (
-          <span>Catálogo local de produtos</span>
         )}
-      </div>
-      <header className="offer-page-head">
-        <div>
-          <h1>Produtos</h1>
-          <p>Seu catálogo, independente das campanhas.</p>
-        </div>
+      </div>}
+      <header className="offer-page-head offer-catalog-actions-head">
+        <h1 className="sr-only">Produtos</h1>
         <button className="offer-primary" onClick={onNew}>
           <Plus /> Cadastrar produto
         </button>
@@ -757,6 +814,7 @@ function Catalog({ catalog, campaign, onInclude, onEdit, onNew, onBack, onReview
           <span>Foto</span>
           <span>Ações</span>
         </div>
+        <div className="offer-catalog-list">
         {pagedVisible.map((p) => {
           const alreadyAdded = Boolean(campaign?.items.some((i) => i.productId === p.id));
           return <article key={p.id}>
@@ -806,6 +864,7 @@ function Catalog({ catalog, campaign, onInclude, onEdit, onNew, onBack, onReview
             </button>
           </div>
         )}
+        </div>
         {pageCount > 1 && <nav className="offer-pagination" aria-label="Paginação do catálogo de produtos"><button type="button" className="offer-secondary" disabled={page === 1} onClick={() => setPage((value) => value - 1)}>Anterior</button><span aria-live="polite">Página {page} de {pageCount}</span><button type="button" className="offer-secondary" disabled={page === pageCount} onClick={() => setPage((value) => value + 1)}>Próxima</button></nav>}
         <footer data-catalog-count={catalog.length}>
           <span>{catalog.length} produtos neste computador</span>
@@ -835,7 +894,7 @@ function Catalog({ catalog, campaign, onInclude, onEdit, onNew, onBack, onReview
   );
 }
 
-function ProductForm({ initial, onCancel, onSave }) {
+function ProductForm({ initial, onCancel, onSave, media, catalog, onAddLibraryImage }) {
   const recovered = useMemo(() => {
     if (initial) return normalizeProductDraft(initial);
     try {
@@ -848,7 +907,8 @@ function ProductForm({ initial, onCancel, onSave }) {
   const [product, setProduct] = useState(recovered),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
-    [imageProcessing, setImageProcessing] = useState(false);
+    [imageProcessing, setImageProcessing] = useState(false),
+    [libraryOpen, setLibraryOpen] = useState(false);
   const variants = Array.isArray(product.fragrances)
     ? product.fragrances
     : [];
@@ -1093,6 +1153,7 @@ function ProductForm({ initial, onCancel, onSave }) {
               }}
             />
           </label>
+          <button type="button" className="offer-secondary" onClick={()=>setLibraryOpen(true)}>Abrir biblioteca e editor de imagens</button>
           <label>
             Origem da imagem
             <input
@@ -1169,6 +1230,7 @@ function ProductForm({ initial, onCancel, onSave }) {
           </div>
         </footer>
       </form>
+      {libraryOpen&&<ImageLibraryEditor assets={media||[]} catalog={catalog||[]} current={product} onAdd={onAddLibraryImage} onApply={override=>setProduct(current=>({...current,...override}))} onClose={()=>setLibraryOpen(false)}/>}
     </div>
   );
 }
@@ -1220,20 +1282,20 @@ function Review({ campaign, catalog, onBack, persist, onFix }) {
     [openGroup, setOpenGroup] = useState(groups[0]?.key || "");
   return (
     <div className="offer-page offer-page--review">
-      <button className="offer-back" onClick={onBack}>
-        <ArrowLeft /> Voltar aos produtos
-      </button>
       <header className="offer-campaign-head">
         <div>
           <div>
-            <h1>Conferir e publicar</h1>
+            <button type="button" className="offer-back" onClick={onBack}>
+              <ArrowLeft /> Voltar aos produtos
+            </button>
+            <h1>Conferência</h1>
             <p>
               {campaign.title} · {day(campaign.startDate)} a{" "}
               {day(campaign.endDate)}
             </p>
           </div>
         </div>
-        <Steps step={2} />
+        <span className="offer-wizard-progress">Etapa 4 de 4 · Conferência</span>
       </header>
       <div className="offer-review">
         <section>
@@ -1331,11 +1393,13 @@ export default function OfferCampaignPanel() {
   const { workspace, workspaceRef, replace, persist, loaded, saveState } =
     useLocalWorkspace();
   const [page, setPage] = useState("campaigns"),
+    [wizardStep, setWizardStep] = useState("period"),
     [campaignId, setCampaignId] = useState(null),
     [editing, setEditing] = useState(null),
     [notice, setNotice] = useState(""),
     [focusTarget, setFocusTarget] = useState(null),
     [photoReviewIds, setPhotoReviewIds] = useState([]),
+    [imageItemId, setImageItemId] = useState(null),
     [photoReviewReturn, setPhotoReviewReturn] = useState("catalog"),
     [photoReviewAuthorizedUntil, setPhotoReviewAuthorizedUntil] = useState(0);
   const campaign = workspace.campaigns.find((c) => c.id === campaignId);
@@ -1346,25 +1410,58 @@ export default function OfferCampaignPanel() {
         c.id === campaignId ? { ...c, ...patch } : c,
       ),
     });
+  function addLibraryImage(asset) {
+    replace({...workspaceRef.current,media:[...(workspaceRef.current.media||[]),asset]});
+  }
+  function saveThemeProfile(profile){
+    const current=workspaceRef.current;
+    replace({...current,themes:[...(current.themes||[]).filter(theme=>theme.id!==profile.id),profile]});
+  }
+  function deleteThemeProfile(id){
+    const current=workspaceRef.current;
+    replace({...current,themes:(current.themes||[]).filter(theme=>theme.id!==id)});
+  }
+  function applyCampaignImage(override,updateCatalog) {
+    const current=workspaceRef.current;
+    const currentCampaign=current.campaigns.find(entry=>entry.id===campaignId);
+    const item=currentCampaign?.items.find(entry=>entry.id===imageItemId);
+    if(!item)return;
+    const catalog=updateCatalog?current.catalog.map(product=>product.id===item.productId?{...product,...override,revision:(product.revision||0)+1}:product):current.catalog;
+    const campaigns=current.campaigns.map(entry=>entry.id===campaignId?{...entry,items:entry.items.map(row=>row.id===imageItemId?{...row,imageOverride:override}:row)}:entry);
+    replace({...current,catalog,campaigns});
+    setNotice(updateCatalog?'Imagem revisada aplicada nesta campanha e no catálogo.':'Imagem revisada aplicada somente nesta campanha.');
+  }
   function open(id) {
+    const selected = workspaceRef.current.campaigns.find((item) => item.id === id);
+    if(!selected||selected.pendingDelete)return;
+    setWizardStep(selected?.startDate && selected?.endDate && selected?.title !== "Nova campanha" ? "products" : "period");
     setCampaignId(id);
     setPage("campaign");
   }
-  function prepare() {
-    const campaigns = prepareNovemberCampaigns(
-      workspaceRef.current.campaigns,
-      () => crypto.randomUUID(),
-    );
-    replace({ ...workspaceRef.current, campaigns });
-    open(campaigns.find((c) => c.templateKey === "novembro-2026-esquenta").id);
-  }
-  function addCampaign(startDate = "", themeKey = "padrao") {
-    const c = { ...blankCampaign(), startDate,theme_key:themeKey,campaignType:themeKey==='padrao'?'weekly':'seasonal' };
+  function addCampaign(startDate = "", themeKey = "padrao", preset = null) {
+    const c = { ...blankCampaign(), startDate, theme_key:themeKey,campaignType:themeKey==='padrao'?'weekly':'seasonal', ...(preset ? { templateKey:preset.key,title:preset.campaignTitle,endDate:preset.endDate } : {}) };
     replace({
       ...workspaceRef.current,
       campaigns: [...workspaceRef.current.campaigns, c],
     });
     open(c.id);
+    setWizardStep("period");
+  }
+  function duplicateCampaign(id) {
+    const source = workspaceRef.current.campaigns.find((item) => item.id === id);
+    if (!source) return;
+    const {remoteRevision,remoteHash,syncError,pendingDelete,deleteConfirmed,...sourceData}=source;
+    const copy = { ...sourceData, id: crypto.randomUUID(), title: `${source.title} (cópia)`, templateKey: undefined, items: (source.items || []).map((item) => ({ ...item, id: crypto.randomUUID() })) };
+    replace({ ...workspaceRef.current, campaigns: [...workspaceRef.current.campaigns, copy] });
+    open(copy.id);
+  }
+  function deleteCampaign(id) {
+    const current=workspaceRef.current;
+    const draft=current.campaigns.find(item=>item.id===id);
+    if(!draft||!window.confirm(`Apagar o rascunho "${draft.title}"? Esta ação não retira uma campanha já publicada.`))return;
+    replace({...current,campaigns:current.campaigns.map(item=>item.id===id?{...item,pendingDelete:true}:item)});
+    setNotice('Rascunho removido da lista. A exclusão no servidor será confirmada ao salvar.');
+    if(campaignId===id){setCampaignId(null);setPage('campaigns');}
   }
   function include(ids) {
     if (!campaign) return;
@@ -1497,6 +1594,7 @@ export default function OfferCampaignPanel() {
     const campaignItem = item.product && campaign?.items.find((entry) => entry.productId === item.product.id);
     const field = type === "expiry" ? "expiry" : type === "unit" ? "unit" : "price";
     setFocusTarget(campaignItem ? { itemId: campaignItem.id, field } : null);
+    setWizardStep("products");
     setPage("campaign");
   }
   if (!loaded)
@@ -1544,17 +1642,16 @@ export default function OfferCampaignPanel() {
         <CampaignList
           workspace={workspace}
           onOpen={open}
-          onPrepare={prepare}
-          onNew={() => addCampaign()}
-          onCatalog={() => {
-            setCampaignId(null);
-            setPage("catalog");
-          }}
+          onDuplicate={duplicateCampaign}
+          onDelete={deleteCampaign}
+          onRetryDelete={()=>persist(true).catch(()=>{})}
+          onSync={()=>{if(window.confirm('Sincronizar todos os rascunhos locais e produtos com alterações pendentes? Esta ação enviará dados ao servidor, sem publicar campanhas.'))persist(true).catch(()=>{});}}
+          onCalendar={() => setPage('calendar')}
         />
       )}
       {page === "calendar" && (
         <CampaignCalendar
-          campaigns={workspace.campaigns}
+          campaigns={workspace.campaigns.filter(c=>!c.pendingDelete)}
           onOpen={open}
           onNew={addCampaign}
         />
@@ -1564,12 +1661,20 @@ export default function OfferCampaignPanel() {
           campaign={campaign}
           campaigns={workspace.campaigns}
           catalog={workspace.catalog}
+          themes={workspace.themes||[]}
+          media={workspace.media||[]}
           onChange={updateCampaign}
-          onCatalog={() => setPage("catalog")}
+          editorSection={wizardStep}
+          onSectionChange={setWizardStep}
+          onCatalog={() => { setWizardStep("products");setPage("catalog"); }}
           onEdit={(p) => {
             setEditing(p);
             setPage("product");
           }}
+          onEditImage={setImageItemId}
+          onSaveTheme={saveThemeProfile}
+          onDeleteTheme={deleteThemeProfile}
+          onAddLibraryImage={addLibraryImage}
           onMove={move}
           onReview={() => setPage("review")}
           onBack={() => setPage("campaigns")}
@@ -1603,18 +1708,22 @@ export default function OfferCampaignPanel() {
           initial={editing}
           onCancel={() => setPage("catalog")}
           onSave={saveProduct}
+          media={workspace.media||[]}
+          catalog={workspace.catalog}
+          onAddLibraryImage={addLibraryImage}
         />
       )}{" "}
       {page === "review" && campaign && (
         <Review
           campaign={campaign}
           catalog={workspace.catalog}
-          onBack={() => setPage("campaign")}
+          onBack={() => { setWizardStep("products");setPage("campaign"); }}
           persist={persist}
           onFix={fixIssue}
         />
       )}
       {page === "photo-review" && <PhotoReview products={photoReviewIds.map((id) => workspace.catalog.find((product) => product.id === id)).filter(Boolean)} onBack={() => setPage(photoReviewReturn)} onApprove={approvePhoto} />}
+      {imageItemId&&campaign&&<ImageLibraryEditor key={imageItemId} assets={workspace.media||[]} catalog={workspace.catalog} current={campaign.items.find(item=>item.id===imageItemId)?.imageOverride||workspace.catalog.find(product=>product.id===campaign.items.find(item=>item.id===imageItemId)?.productId)} onAdd={addLibraryImage} onApply={applyCampaignImage} onClose={()=>setImageItemId(null)} allowCatalogUpdate/>}
     </div>
   );
 }

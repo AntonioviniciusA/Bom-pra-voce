@@ -1,6 +1,7 @@
 import logoUrl from '../../images/Logo.png';
 import neonBackgroundUrl from '../../images/offer-themes/black-friday/explosao-neon-roxa-dourada.png';
 import christmasFrameUrl from '../../images/offer-themes/natal/moldura-natalina-original.png';
+import newYearDecorationUrl from '../../images/offer-themes/ano-novo/originais/story.webp';
 import priceBrushUrl from '../../images/offer-themes/compartilhados/preco-pincel-v2.webp';
 import regularFontUrl from '../../fonts/BarlowCondensed-Bold.ttf';
 import heavyFontUrl from '../../fonts/BarlowCondensed-Black.ttf';
@@ -23,12 +24,15 @@ export function text(ctx,value,x,y,width,height,size=48){
 export async function createProductStory(campaign,item){
   const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1920;
   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Este navegador não permite gerar a imagem.');
-  const blackFriday=campaign.theme_key==='black-friday', christmas=campaign.theme_key==='natal';
+  const blackFriday=campaign.theme_key==='black-friday', christmas=campaign.theme_key==='natal',newYear=campaign.theme_key==='ano-novo';
   await loadOfferFonts();
-  const [photo,logo,background,priceBrush]=await Promise.all([load(item.product.image),load(logoUrl),blackFriday?load(neonBackgroundUrl):christmas?load(christmasFrameUrl):null,blackFriday||christmas?load(priceBrushUrl):null]);
+  const [photo,logo,background,priceBrush,customArt]=await Promise.all([load(item.product.image),load(logoUrl),blackFriday?load(neonBackgroundUrl):christmas?load(christmasFrameUrl):newYear?load(newYearDecorationUrl):null,blackFriday||christmas?load(priceBrushUrl):null,campaign.themeProfile?.storyArt?load(campaign.themeProfile.storyArt):null]);
   try{
     if(christmas){
-      ctx.drawImage(background,0,0,1080,1920);
+      const frameScale=Math.max(1080/background.width,1920/background.height);
+      const frameWidth=background.width*frameScale,frameHeight=background.height*frameScale;
+      ctx.drawImage(background,(1080-frameWidth)/2,(1920-frameHeight)/2,frameWidth,frameHeight);
+      if(customArt)contain(ctx,customArt,760,35,260,220);
       ctx.fillStyle='#fff200';ctx.fillRect(290,115,500,120);contain(ctx,logo,310,125,460,100);
       ctx.fillStyle='#fffbe5';ctx.font="bold 68px Georgia, serif";ctx.textAlign='center';ctx.textBaseline='top';
       ctx.fillText(campaign.title,540,270,910);
@@ -53,6 +57,7 @@ export async function createProductStory(campaign,item){
     if(blackFriday){
       ctx.fillStyle='#160019';ctx.fillRect(0,0,1080,1920);ctx.drawImage(background,0,0,1080,1920);
       ctx.fillStyle='rgba(18,0,25,.28)';ctx.fillRect(0,0,1080,1920);
+      if(customArt)contain(ctx,customArt,800,20,220,220);
       ctx.fillStyle='#fff200';ctx.fillRect(250,55,580,132);contain(ctx,logo,275,75,530,92);
       centered(ctx,'SELEÇÃO',220,70);centered(ctx,'BLACK',286,154);centered(ctx,'FRIDAY',430,154,'#fff200');
       centered(ctx,(campaign.title||'OFERTAS').toLocaleUpperCase('pt-BR').replace(/BLACK FRIDAY/g,'').trim()||'OFERTAS',595,46);
@@ -69,7 +74,9 @@ export async function createProductStory(campaign,item){
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('Não foi possível gerar a imagem.');
       return new File([blob],`oferta-${item.product.code.replace(/[^a-z0-9_-]/gi,'_')}.png`,{type:'image/png'});
     }
-    ctx.fillStyle=campaign.theme_key==='black-friday'?'#1d1228':'#502474';ctx.fillRect(0,0,1080,1920);
+    ctx.fillStyle=campaign.themeProfile?.accent||'#502474';ctx.fillRect(0,0,1080,1920);
+    if(newYear)contain(ctx,background,750,25,260,230);
+    if(customArt)contain(ctx,customArt,760,20,260,220);
     ctx.fillStyle='#fff';ctx.fillRect(60,250,960,1420);contain(ctx,logo,320,265,440,100);
     ctx.fillStyle='#502474';text(ctx,campaign.title,100,385,880,100,50);
     contain(ctx,photo,130,500,820,500);
@@ -83,6 +90,6 @@ export async function createProductStory(campaign,item){
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     if(!blob)throw new Error('Não foi possível gerar a imagem.');
     return new File([blob],`oferta-${item.product.code.replace(/[^a-z0-9_-]/gi,'_')}.png`,{type:'image/png'});
-  }finally{photo.close();logo.close();background?.close();priceBrush?.close();}
+  }finally{photo.close();logo.close();background?.close();priceBrush?.close();customArt?.close();}
 }
 export function downloadStory(file){const url=URL.createObjectURL(file),link=document.createElement('a');link.href=url;link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}

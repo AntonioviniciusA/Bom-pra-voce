@@ -4,6 +4,8 @@ import { HttpError } from './http.ts';
 const categories = ['hortifruti','acougue','mercearia','bebidas','limpeza','higiene','padaria','frios','utilidades'];
 const themes = ['padrao','verao','volta-a-rotina','carnaval','volta-as-aulas','consumidor','pascoa','maes','festa-junina','namorados','ferias','inverno','pais','primavera','setembro-amarelo','criancas','outubro-rosa','black-friday','natal','ano-novo','aniversario-loja'];
 const campaignTypes = ['weekly','seasonal','commercial','institutional'];
+const themeArtSlots = ['desktopArt','mobileArt','storyArt'];
+const luminance=(value:string)=>[1,3,5].map(index=>parseInt(value.slice(index,index+2),16)/255).map(channel=>channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4).reduce((sum,channel,index)=>sum+channel*[.2126,.7152,.0722][index],0);
 function fail(message: string): never { throw new HttpError(422,'INVALID_CAMPAIGN',message); }
 function string(value: unknown, max: number, required = true): string {
   if (typeof value !== 'string' || value.length > max || (required && !value.trim())) fail('Revise os textos da campanha e dos produtos.');
@@ -13,6 +15,16 @@ function date(value: unknown): string {
   const text = string(value,10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || !Number.isFinite(Date.parse(text)) || new Date(text).toISOString().slice(0,10) !== text) fail('PerÃ­odo invÃ¡lido.');
   return text;
+}
+export function validateThemeProfile(input:any,baseUrl:string){
+  if(input==null)return null;
+  if(typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!['id','name','baseKey','accent','background','desktopArt','mobileArt','storyArt','revision'].includes(key)))fail('Tema personalizado inválido.');
+  const name=string(input.name,80),id=string(input.id,80),baseKey=string(input.baseKey,40);
+  if(!themes.includes(baseKey)||!/^#[0-9a-fA-F]{6}$/.test(input.accent)||!/^#[0-9a-fA-F]{6}$/.test(input.background)||!Number.isSafeInteger(input.revision)||input.revision<1)fail('Revise o tema personalizado.');
+  if(luminance(input.accent)>.18||luminance(input.background)<.65)fail('O tema precisa de destaque escuro e fundo claro.');
+  const arts=Object.fromEntries(themeArtSlots.map(slot=>[slot,input[slot]?string(input[slot],2048):'']));
+  if(Object.values(arts).some(url=>url&&!isProductImageUrl(url,baseUrl)))fail('Arte do tema inválida.');
+  return {id,name,baseKey,accent:input.accent.toLowerCase(),background:input.background.toLowerCase(),revision:input.revision,...arts};
 }
 export function gtin(value: string): boolean {
   if (!/^(\d{8}|\d{12}|\d{13}|\d{14})$/.test(value)) return false;
@@ -52,11 +64,15 @@ export function validateProductCampaign(input: any, baseUrl = '', options: {requ
     if(imageSmall && !isProductImageUrl(imageSmall,baseUrl)) fail('Miniatura inválida.');
     const noExpiry=item.noExpiry===true;
     const expiresOn=noExpiry?'':date(item.expiresOn);
-    if(!noExpiry&&expiresOn<endDate)fail('O lote vence antes do fim da campanha.');
+    if(!noExpiry&&expiresOn<startDate)fail('O lote vence antes do início da campanha.');
     return {id,priceCents:item.priceCents,unit:item.unit,noExpiry,...(noExpiry?{}:{expiresOn}),conditions:string(item.conditions ?? '',500,false),product:{id:productId,revision:p.revision,name:string(p.name,120),code,barcode,fragrances:explicitFragrances.length?checkedFragrances:[],identifierType:p.identifierType,noGtinReason,brand:string(p.brand ?? '',120,false),variant:string(p.variant ?? '',120,false),content:string(p.content ?? '',120,false),category:p.category,image,...(imageSmall?{imageSmall}:{}),imageRevision:string(p.imageRevision ?? `revision-${p.revision}`,80),imageSource,imageApproved:requireImageApproval?true:p.imageApproved===true,imageAuthorized:true}};
   });
   const campaignType=campaignTypes.includes(input.campaignType)?input.campaignType:'seasonal';
-  return {title:string(input.title,120),campaignType,theme_key:input.theme_key,startDate,endDate,starts_at,ends_at,conditions:string(input.conditions,500),items};
+  const priority=input.priority ?? 50;
+  if(!Number.isSafeInteger(priority)||priority<0||priority>100)fail('A prioridade deve estar entre 0 e 100.');
+  const themeProfile=validateThemeProfile(input.themeProfile,baseUrl);
+  if(themeProfile&&themeProfile.baseKey!==input.theme_key)fail('Tema base incompatível com a campanha.');
+  return {title:string(input.title,120),campaignType,priority,theme_key:input.theme_key,...(themeProfile?{themeProfile}:{}),startDate,endDate,starts_at,ends_at,conditions:string(input.conditions,500),items};
 }
 
 export function validateCatalogProduct(input: any, baseUrl = '') {
