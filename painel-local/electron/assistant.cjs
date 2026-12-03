@@ -75,7 +75,7 @@ function assistantScript(command) {
     };
     const setValue = (node, value) => {
       if (!node) throw new Error("Campo não encontrado.");
-      const prototype = node instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      const prototype = node instanceof HTMLSelectElement ? HTMLSelectElement.prototype : node instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       Object.getOwnPropertyDescriptor(prototype, "value").set.call(node, String(value ?? ""));
       node.dispatchEvent(new Event("input", { bubbles: true }));
       node.dispatchEvent(new Event("change", { bubbles: true }));
@@ -118,6 +118,56 @@ function assistantScript(command) {
       if (!target) throw new Error("Ação Abrir campanha não encontrada.");
       target.click();
       return { ok: true, title: command.title, draftPreserved: true };
+    }
+    if (command.action === "open-campaign-catalog") {
+      const target = [...document.querySelectorAll('.offer-wizard-content button')].find((node) => text(node) === 'Adicionar produtos');
+      if (!target) return { ok: false, code: 'CAMPAIGN_CATALOG_UNAVAILABLE' };
+      target.click();
+      return { ok: true, draftPreserved: true };
+    }
+    if (command.action === "set-campaign-end-date") {
+      const target = field('Fim da campanha');
+      if (!target || target.type !== 'date') return { ok: false, code: 'CAMPAIGN_DATE_UNAVAILABLE' };
+      setValue(target, command.date);
+      return { ok: true, endDate: command.date, draftPreserved: true };
+    }
+    if (command.action === "fill-campaign-list") {
+      const scope = document.querySelector('.offer-list-import');
+      const target = scope?.querySelector('textarea');
+      if (!target) return { ok: false, code: 'CAMPAIGN_LIST_UNAVAILABLE' };
+      if (!scope.open) scope.open = true;
+      setValue(target, command.codes.join(String.fromCharCode(10)));
+      return { ok: true, entries: command.codes.length };
+    }
+    if (command.action === "include-campaign-list") {
+      const scope = document.querySelector('.offer-list-import');
+      const results = [...(scope?.querySelectorAll('.offer-list-results > span') || [])];
+      if (!results.length) return { ok: false, code: 'CAMPAIGN_LIST_EMPTY' };
+      const pending = results.filter((node) => text(node.querySelector('small')) !== 'Pronto');
+      if (pending.length) return { ok: false, code: 'CAMPAIGN_LIST_NEEDS_REVIEW', entries: pending.map((node) => text(node)) };
+      const target = [...scope.querySelectorAll('button')].find((node) => text(node).startsWith('Incluir ') && text(node).includes(' da lista'));
+      if (!target || target.disabled) return { ok: false, code: 'CAMPAIGN_LIST_UNAVAILABLE' };
+      target.click();
+      return { ok: true, included: results.length, draftPreserved: true };
+    }
+    if (command.action === "campaign-item-search") {
+      const target = document.querySelector('.campaign-table-search input');
+      if (!target) return { ok: false, code: 'CAMPAIGN_ITEMS_UNAVAILABLE' };
+      setValue(target, command.code);
+      return { ok: true, code: command.code };
+    }
+    if (command.action === "set-campaign-item") {
+      const scope = document.querySelector('.campaign-table-area');
+      if (!scope) return { ok: false, code: 'CAMPAIGN_ITEMS_UNAVAILABLE' };
+      const rows = [...scope.querySelectorAll('tbody tr')].filter((row) => text(row.querySelectorAll('td')[2]?.firstChild) === command.code);
+      if (rows.length !== 1) return { ok: false, code: rows.length ? 'AMBIGUOUS_CAMPAIGN_ITEM' : 'CAMPAIGN_ITEM_NOT_VISIBLE' };
+      const row = rows[0];
+      const target = command.field === 'noExpiry' ? row.querySelector('.campaign-no-expiry input') : row.querySelector('[data-field="' + command.field + '"]');
+      if (!target) return { ok: false, code: 'CAMPAIGN_FIELD_UNAVAILABLE' };
+      if (command.field === 'noExpiry') {
+        if (target.checked !== command.value) target.click();
+      } else setValue(target, command.value);
+      return { ok: true, code: command.code, field: command.field, value: command.value, draftPreserved: true };
     }
     if (command.action === "navigate-campaign-section") {
       if (document.querySelector('.offer-page h1')?.textContent?.trim() === 'Conferir e publicar') {
@@ -199,7 +249,9 @@ function assistantScript(command) {
         brand: "Marca",
         content: "Conteúdo",
         category: "Categoria",
+        identifierType: "Identificador",
         barcode: "GTIN do produto",
+        noGtinReason: "Motivo sem GTIN",
         imageSource: "Origem da imagem",
       };
       for (const [key, label] of Object.entries(mapping)) {
@@ -339,10 +391,14 @@ function createAssistantController({ app, ipcMain, window }) {
         base64: fs.readFileSync(filePath).toString("base64"),
       };
     }
-    if (!["status", "navigate-campaigns", "navigate-calendar", "navigate-products", "open-campaign", "close-theme-library", "open-theme-library", "open-theme-editor", "open-image-editor", "close-image-editor", "navigate-campaign-section", "scroll-content", "campaign-list-page", "calendar-month", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product"].includes(command.action)) {
+    if (!["status", "navigate-campaigns", "navigate-calendar", "navigate-products", "open-campaign", "open-campaign-catalog", "set-campaign-end-date", "fill-campaign-list", "include-campaign-list", "campaign-item-search", "set-campaign-item", "close-theme-library", "open-theme-library", "open-theme-editor", "open-image-editor", "close-image-editor", "navigate-campaign-section", "scroll-content", "campaign-list-page", "calendar-month", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product"].includes(command.action)) {
       return { ok: false, code: "ACTION_NOT_ALLOWED" };
     }
     if (command.action === "open-campaign" && (typeof command.title !== "string" || !command.title.trim() || command.title.length > 120)) return { ok: false, code: "INVALID_CAMPAIGN_TITLE" };
+    if (command.action === 'set-campaign-end-date' && (typeof command.date !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(command.date))) return { ok: false, code: 'INVALID_CAMPAIGN_DATE' };
+    if (command.action === "fill-campaign-list" && (!Array.isArray(command.codes) || command.codes.length < 1 || command.codes.length > 100 || command.codes.some((code) => typeof code !== 'string' || !/^[0-9]{1,14}$/.test(code)))) return { ok: false, code: 'INVALID_CAMPAIGN_LIST' };
+    if (['campaign-item-search', 'set-campaign-item'].includes(command.action) && (typeof command.code !== 'string' || !/^[0-9]{1,14}$/.test(command.code))) return { ok: false, code: 'INVALID_PRODUCT_CODE' };
+    if (command.action === 'set-campaign-item' && (!['price', 'unit', 'expiry', 'noExpiry'].includes(command.field) || (command.field === 'price' && (typeof command.value !== 'string' || !/^[0-9]{1,5},[0-9]{2}$/.test(command.value))) || (command.field === 'unit' && !['un', 'kg', 'L', 'pacote'].includes(command.value)) || (command.field === 'expiry' && (typeof command.value !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(command.value))) || (command.field === 'noExpiry' && typeof command.value !== 'boolean'))) return { ok: false, code: 'INVALID_CAMPAIGN_FIELD' };
     if (command.action === "navigate-campaign-section" && !["period", "theme", "products", "review"].includes(command.section)) return { ok: false, code: "INVALID_SECTION" };
     if (command.action === "scroll-content" && !["start", "end", "up", "down"].includes(command.direction)) return { ok: false, code: "INVALID_SCROLL_DIRECTION" };
     if (command.action === "campaign-list-page" && !["previous", "next"].includes(command.direction)) return { ok: false, code: "INVALID_PAGE_DIRECTION" };
@@ -373,7 +429,7 @@ function createAssistantController({ app, ipcMain, window }) {
       server.listen(0, "127.0.0.1", resolve);
     });
     const port = server.address().port;
-    const descriptor = { version: 5, port, token, expiresAt, allowedActions: ["status", "navigate-campaigns", "navigate-calendar", "navigate-products", "open-campaign", "navigate-campaign-section", "open-theme-library", "close-theme-library", "open-theme-editor", "open-image-editor", "close-image-editor", "scroll-content", "campaign-list-page", "calendar-month", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product", "capture-screen", "capture-viewport"] };
+    const descriptor = { version: 5, port, token, expiresAt, allowedActions: ["status", "navigate-campaigns", "navigate-calendar", "navigate-products", "open-campaign", "open-campaign-catalog", "set-campaign-end-date", "fill-campaign-list", "include-campaign-list", "campaign-item-search", "set-campaign-item", "navigate-campaign-section", "open-theme-library", "close-theme-library", "open-theme-editor", "open-image-editor", "close-image-editor", "scroll-content", "campaign-list-page", "calendar-month", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product", "capture-screen", "capture-viewport"] };
     fs.writeFileSync(descriptorPath, JSON.stringify(descriptor), { encoding: "utf8", mode: 0o600 });
     window.webContents.send("bpv-assistant-state", { active: true, expiresAt });
     setTimeout(() => { if (session?.expiresAt === expiresAt) stop("expired"); }, SESSION_MS + 1000).unref();

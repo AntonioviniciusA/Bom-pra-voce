@@ -9,7 +9,6 @@ import {
   Copy,
   FileText,
   Image as ImageIcon,
-  Monitor,
   Package,
   Plus,
   Search,
@@ -160,11 +159,17 @@ function useLocalWorkspace() {
       .catch(() => {})
       .then(async () => {
         const snapshot = workspaceRef.current;
+        let localRevision = null;
         if (!force && comparable(snapshot) === persistedRef.current) return snapshot;
         if (mountedRef.current)
           setSaveState((state) => ({ ...state, status: "saving", error: "" }));
         try {
-          const saved = await saveWorkspace(snapshot);
+          const saved = await saveWorkspace(snapshot, (status, revision) => {
+            if (status === "saved-local") localRevision = revision;
+            if (!mountedRef.current) return;
+            if (status === "saved-local" || status === "syncing")
+              setSaveState((state) => ({ ...state, status, error: "" }));
+          });
           persistedRef.current = comparable(saved);
           const next = { ...workspaceRef.current, revision: saved.revision, campaigns: workspaceRef.current === snapshot ? saved.campaigns : workspaceRef.current.campaigns };
           workspaceRef.current = next;
@@ -175,10 +180,16 @@ function useLocalWorkspace() {
           return next;
         } catch (error) {
           const message = panelErrorMessage("product-drafts-save", error);
+          if (localRevision !== null) {
+            const next = { ...workspaceRef.current, revision: localRevision };
+            workspaceRef.current = next;
+            persistedRef.current = comparable({ ...snapshot, revision: localRevision });
+            if (mountedRef.current) setWorkspace(next);
+          }
           if (mountedRef.current)
             setSaveState((state) => ({
               ...state,
-              status: "error",
+              status: localRevision !== null ? "saved-local" : "error",
               error: message,
             }));
           throw error;
@@ -195,31 +206,43 @@ function useLocalWorkspace() {
     return () => clearTimeout(timerRef.current);
   }, [workspace, loaded, persist]);
   useEffect(() => {
-    window.panelWindow?.setCloseState(saveState.status);
+    window.panelWindow?.setCloseState(saveState.status === "syncing" ? "saving" : saveState.status === "saved-local" ? "saved" : saveState.status);
   }, [saveState.status]);
   return { workspace, workspaceRef, replace, persist, loaded, saveState };
 }
 
-function SaveStatus({ state, onRetry }) {
+function SaveStatus({ state, campaign, onRetry }) {
+  const [visible, setVisible] = useState(true);
+  const synchronized = state.status === "saved" && Boolean(campaign?.remoteRevision) && !campaign?.syncError;
+  useEffect(() => {
+    setVisible(true);
+    if (state.status === "error" || state.status === "pending" || state.status === "saving" || state.status === "syncing") return undefined;
+    const timer = setTimeout(() => setVisible(false), 5000);
+    return () => clearTimeout(timer);
+  }, [state.status, state.savedAt, synchronized]);
   const label =
-    state.status === "saving"
+    state.status === "saved-local"
+      ? "Salvo neste computador"
+      : state.status === "syncing"
+      ? "Sincronizando…"
+      : state.status === "saving"
       ? "Salvando…"
       : state.status === "pending"
-        ? "Salvamento automático pendente"
+        ? "Alterações não salvas"
         : state.status === "error"
           ? "Não foi possível salvar"
-          : state.savedAt
-            ? `Salvo neste computador às ${state.savedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+          : synchronized
+            ? "Sincronizado"
             : "Salvo neste computador";
   return (
-    <div className={`offer-save offer-save--${state.status}`} role="status">
+    <div className={`offer-save offer-save--toast offer-save--${state.status}`} role="status" aria-hidden={!visible}>
       {state.status === "error" ? (
         <TriangleAlert size={18} />
       ) : (
         <CheckCircle2 size={18} />
       )}
       <span>{label}</span>
-      {state.status === "error" && (
+      {state.error && (
         <button onClick={onRetry}>Tentar novamente</button>
       )}
     </div>
@@ -287,8 +310,6 @@ function CampaignEditor({
   onMove,
   onReview,
   onBack,
-  saveState,
-  onRetry,
   onReviewPhoto,
   onReuseCampaign,
   focusTarget,
@@ -297,26 +318,6 @@ function CampaignEditor({
   onSectionChange,
 }) {
   const [stepError, setStepError] = useState("");
-  const [themeOpen, setThemeOpen] = useState(false);
-  const themeTriggerRef = useRef(null);
-  useEffect(() => {
-    if (!themeOpen) return undefined;
-    const dialog = document.querySelector('.offer-theme-modal__card');
-    const onKey = (event) => {
-      if (document.querySelector('.image-editor-overlay')) return;
-      if (event.key === 'Escape') { setThemeOpen(false); return; }
-      if (event.key !== 'Tab') return;
-      const focusable = [...dialog.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')];
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', onKey);
-    dialog?.querySelector('button')?.focus();
-    return () => { document.removeEventListener('keydown', onKey); themeTriggerRef.current?.focus(); };
-  }, [themeOpen]);
   const [reuseSourceId, setReuseSourceId] = useState("");
   const [reuseMessage, setReuseMessage] = useState("");
   const campaignIndex = campaigns.findIndex((item) => item.id === campaign.id);
@@ -373,11 +374,9 @@ function CampaignEditor({
               <CalendarDays /> {day(campaign.startDate)} a{" "}
               {day(campaign.endDate)}
             </p>
-            <SaveStatus state={saveState} onRetry={onRetry} />
             {campaign.syncError && <small role="status">{campaign.syncError}</small>}
           </div>
         </div>
-        <span className="offer-wizard-progress">Etapa {sectionIndex + 1} de 4</span>
       </header>
       <nav className="offer-editor-nav offer-wizard-nav" aria-label="Etapas da campanha">
         <button type="button" aria-current={editorSection === "period" ? "step" : undefined} onClick={() => navigate("period")}><span>1</span> Período</button>
@@ -404,7 +403,7 @@ function CampaignEditor({
           </label>
           <label>
             Tipo de campanha
-            <select
+            <select className="offer-period-type"
               value={campaign.campaignType || "seasonal"}
               onChange={(e) => onChange({ campaignType: e.target.value })}
             >
@@ -417,12 +416,13 @@ function CampaignEditor({
           </label>
           <label>
             Prioridade de exibição
-            <input type="number" min="0" max="100" value={campaign.priority ?? 50} onChange={(e) => onChange({ priority: Number(e.target.value) })} />
+            <input className="offer-period-priority" type="number" min="0" max="100" value={campaign.priority ?? 50} onChange={(e) => onChange({ priority: Number(e.target.value) })} />
             <small>0 a 100. Campanhas simultâneas aparecem primeiro pela maior prioridade.</small>
           </label>
           <label>
             Início da campanha
             <input
+              className="offer-period-date"
               type="date"
               value={campaign.startDate}
               onChange={(e) => onChange({ startDate: e.target.value })}
@@ -432,6 +432,7 @@ function CampaignEditor({
           <label>
             Fim da campanha
             <input
+              className="offer-period-date"
               type="date"
               value={campaign.endDate}
               min={campaign.startDate || undefined}
@@ -469,7 +470,14 @@ function CampaignEditor({
           </div>
         )}
       </section>
-      {editorSection === "theme" && <section className="offer-wizard-content offer-wizard-theme" aria-labelledby="campaign-theme-title"><h2 id="campaign-theme-title" tabIndex={-1}>Tema visual</h2><p className="offer-wizard-intro">O tema define a aparência; produtos, preços e período continuam independentes.</p><div className="offer-wizard-selected-theme">{theme&&<img src={theme.thumbnail} alt=""/>}<div><strong>{campaign.themeProfile?.name||theme?.label||'Tema a definir'}</strong><span>Prévia e opções de tema disponíveis na biblioteca.</span></div><button ref={themeTriggerRef} type="button" className="offer-secondary" onClick={()=>setThemeOpen(true)}>Escolher tema</button></div>{themeOpen&&<div className="offer-theme-modal" role="dialog" aria-modal="true" aria-labelledby="offer-theme-modal-title"><div className="offer-theme-modal__card"><header><h2 id="offer-theme-modal-title">Escolher tema visual</h2><button type="button" className="offer-secondary" onClick={()=>setThemeOpen(false)}>Fechar</button></header><SeasonalThemePicker value={campaign.theme_key} onChange={(theme_key)=>{onChange({theme_key,themeProfile:null});setThemeOpen(false);}}/><ThemeManager themes={themes||[]} selectedId={campaign.themeProfile?.id} onSave={onSaveTheme} onDelete={onDeleteTheme} onApply={profile=>{onChange({theme_key:profile.baseKey,themeProfile:profile});setThemeOpen(false);}} assets={media||[]} catalog={catalog} onAddAsset={onAddLibraryImage}/></div></div>}</section>}
+      {editorSection === "theme" && (
+        <section className="offer-wizard-content offer-wizard-theme" aria-labelledby="campaign-theme-title">
+          <h2 id="campaign-theme-title" tabIndex={-1}>Tema visual</h2>
+          <p className="offer-wizard-intro">Escolha o tema que será usado na campanha. Confira a composição na etapa de conferência.</p>
+          <SeasonalThemePicker value={campaign.theme_key} onChange={(theme_key) => onChange({theme_key, themeProfile: null})}/>
+          <ThemeManager themes={themes || []} selectedId={campaign.themeProfile?.id} onSave={onSaveTheme} onDelete={onDeleteTheme} onApply={(profile) => onChange({theme_key: profile.baseKey, themeProfile: profile})} assets={media || []} catalog={catalog} onAddAsset={onAddLibraryImage}/>
+        </section>
+      )}
       {editorSection === "products" && <div className="offer-wizard-content">
       {reusableCampaigns.length > 0 && (
         <section className="campaign-reuse" aria-labelledby="campaign-reuse-title">
@@ -531,15 +539,10 @@ function CampaignEditor({
         focusTarget={focusTarget}
         onFocusHandled={onFocusHandled}
       />
-      <section className="offer-period-summary">
-        <div><h2>Período e condições</h2><strong>Período da campanha</strong><p><CalendarDays/> {day(campaign.startDate)} <span>a</span> <CalendarDays/> {day(campaign.endDate)}</p></div>
-        <div><strong>Condições</strong><p>{campaign.conditions || "Defina os produtos, preços e unidades de venda que farão parte desta campanha."}</p></div>
-      </section>
-      <div className="offer-computer-note"><Monitor/> Alterações são salvas automaticamente neste computador. Publicar exige confirmação.</div>
       </div>}
       <footer className="offer-wizard-actions">
         {sectionIndex > 0 && <button type="button" className="offer-secondary" onClick={() => navigate(sections[sectionIndex - 1])}><ArrowLeft/> Etapa anterior</button>}
-        <span>Rascunho salvo automaticamente. Nenhuma campanha é publicada ao avançar.</span>
+        <span>Avançar não publica a campanha.</span>
         <button type="button" className="offer-primary" onClick={() => navigate(sections[sectionIndex + 1])}>{editorSection === "products" ? "Conferir campanha" : editorSection === "period" ? "Continuar para tema" : "Continuar para produtos"}<ArrowRight/></button>
       </footer>
     </div>
@@ -734,69 +737,20 @@ function Catalog({ catalog, campaign, onInclude, onEdit, onNew, onBack, onReview
   ];
   return (
     <div className="offer-page offer-page--catalog">
-      {campaign && <div className="offer-context">
-        {(
-          <>
-            <Package />
-            <span>
-              Adicionando produtos ao <strong>{campaign.title}</strong>
-            </span>
-            <button className="offer-secondary" onClick={onBack}>
-              Voltar à campanha
-            </button>
-          </>
-        )}
-      </div>}
-      <header className="offer-page-head offer-catalog-actions-head">
-        <h1 className="sr-only">Produtos</h1>
-        <button className="offer-primary" onClick={onNew}>
-          <Plus /> Cadastrar produto
-        </button>
-      </header>
-      {campaign && (
-        <details className="offer-list-import">
-          <summary>Incluir produtos por lista</summary>
-          <p>
-            Cole um nome exato, código interno ou GTIN por linha. O painel
-            confere a lista antes de incluir.
-          </p>
-          <label>
-            Lista de produtos
-            <textarea
-              value={listText}
-              onChange={(event) => setListText(event.target.value)}
-              placeholder={"7897534800212\n7897534828568\nNome exato do produto"}
-            />
-          </label>
-          {listEntries.length > 0 && (
-            <div className="offer-list-results" aria-live="polite">
-              {listMatches.map((item, index) => (
-                <span
-                  className={item.reason === "Pronto" ? "ok" : "review"}
-                  key={`${item.entry}-${index}`}
-                >
-                  <strong>{item.entry}</strong>
-                  {item.product && item.product.name !== item.entry
-                    ? ` · ${item.product.name}`
-                    : ""}
-                  <small>{item.reason}</small>
-                </span>
-              ))}
-            </div>
-          )}
-          <button
-            className="offer-primary"
-            disabled={!listProductIds.length}
-            onClick={() => {
-              onInclude(listProductIds);
-              setListText("");
-            }}
-          >
-            Incluir {listProductIds.length || ""} produto
-            {listProductIds.length === 1 ? "" : "s"} da lista <ArrowRight />
+      <div className="offer-catalog-toolbar">
+        {campaign && <div className="offer-context">
+          <button className="offer-secondary" onClick={onBack} aria-label="Voltar à campanha">
+            <ArrowRight className="offer-back-arrow" /> Voltar
           </button>
-        </details>
-      )}
+          <span>Adicionar à <strong>{campaign.title}</strong></span>
+        </div>}
+        <header className="offer-page-head offer-catalog-actions-head">
+          <h1 className="sr-only">Produtos</h1>
+          <button className="offer-primary" onClick={onNew}>
+            <Plus /> Cadastrar produto
+          </button>
+        </header>
+      </div>
       <label className="offer-search">
         <Search />
         <span className="sr-only">Buscar por nome, código ou GTIN</span>
@@ -885,6 +839,50 @@ function Catalog({ catalog, campaign, onInclude, onEdit, onNew, onBack, onReview
           )}
         </footer>
       </div>
+      {campaign && (
+        <details className="offer-list-import">
+          <summary>Incluir produtos por lista</summary>
+          <p>
+            Cole um nome exato, código interno ou GTIN por linha. O painel
+            confere a lista antes de incluir.
+          </p>
+          <label>
+            Lista de produtos
+            <textarea
+              value={listText}
+              onChange={(event) => setListText(event.target.value)}
+              placeholder={"7897534800212\n7897534828568\nNome exato do produto"}
+            />
+          </label>
+          {listEntries.length > 0 && (
+            <div className="offer-list-results" aria-live="polite">
+              {listMatches.map((item, index) => (
+                <span
+                  className={item.reason === "Pronto" ? "ok" : "review"}
+                  key={`${item.entry}-${index}`}
+                >
+                  <strong>{item.entry}</strong>
+                  {item.product && item.product.name !== item.entry
+                    ? ` · ${item.product.name}`
+                    : ""}
+                  <small>{item.reason}</small>
+                </span>
+              ))}
+            </div>
+          )}
+          <button
+            className="offer-primary"
+            disabled={!listProductIds.length}
+            onClick={() => {
+              onInclude(listProductIds);
+              setListText("");
+            }}
+          >
+            Incluir {listProductIds.length || ""} produto
+            {listProductIds.length === 1 ? "" : "s"} da lista <ArrowRight />
+          </button>
+        </details>
+      )}
       {campaign && available.length === 0 && catalog.length > 0 && (
         <p className="offer-help">
           Todos os produtos visíveis já estão nesta campanha.
@@ -1295,8 +1293,17 @@ function Review({ campaign, catalog, onBack, persist, onFix }) {
             </p>
           </div>
         </div>
-        <span className="offer-wizard-progress">Etapa 4 de 4 · Conferência</span>
       </header>
+      <section className="offer-launch-map" aria-labelledby="offer-launch-map-title">
+        <h2 id="offer-launch-map-title">Caminho para lançar a campanha</h2>
+        <ol>
+          <li><strong>1. Salvar</strong><span>Rascunho neste computador</span></li>
+          <li><strong>2. Sincronizar</strong><span>Enviar o rascunho após autorizar envios</span></li>
+          <li><strong>3. Conferir</strong><span>Prévia, produtos e pendências</span></li>
+          <li><strong>4. Publicar</strong><span>Confirmar o envio na etapa final</span></li>
+          <li><strong>5. Confirmar</strong><span>Verificar o retorno do site</span></li>
+        </ol>
+      </section>
       <div className="offer-review">
         <section>
           <h2>Prévia da campanha no site</h2>
@@ -1678,8 +1685,6 @@ export default function OfferCampaignPanel() {
           onMove={move}
           onReview={() => setPage("review")}
           onBack={() => setPage("campaigns")}
-          saveState={saveState}
-          onRetry={() => persist().catch(() => {})}
           onReviewPhoto={(product) => openPhotoReview(product, "campaign", true)}
           onReuseCampaign={reuseCampaign}
           focusTarget={focusTarget}
@@ -1724,6 +1729,9 @@ export default function OfferCampaignPanel() {
       )}
       {page === "photo-review" && <PhotoReview products={photoReviewIds.map((id) => workspace.catalog.find((product) => product.id === id)).filter(Boolean)} onBack={() => setPage(photoReviewReturn)} onApprove={approvePhoto} />}
       {imageItemId&&campaign&&<ImageLibraryEditor key={imageItemId} assets={workspace.media||[]} catalog={workspace.catalog} current={campaign.items.find(item=>item.id===imageItemId)?.imageOverride||workspace.catalog.find(product=>product.id===campaign.items.find(item=>item.id===imageItemId)?.productId)} onAdd={addLibraryImage} onApply={applyCampaignImage} onClose={()=>setImageItemId(null)} allowCatalogUpdate/>}
+      {(page === "campaign" || page === "review") && campaign && (
+        <SaveStatus state={saveState} campaign={campaign} onRetry={() => persist(true).catch(() => {})}/>
+      )}
     </div>
   );
 }

@@ -7,7 +7,7 @@ const day=value=>value?.split('-').reverse().join('/')||'A definir';
 const money=value=>value?new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(value/100):'';
 const PAGE_SIZE=8;
 export default function CampaignItemsTable({campaign,catalog,onChange,onAdd,onEdit,onEditImage,onMove,onReviewPhoto,focusTarget,onFocusHandled}){
- const [query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[selected,setSelected]=useState([]),[page,setPage]=useState(1);
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[page,setPage]=useState(1);
  const rows=campaign.items.map((item,index)=>{const original=catalog.find(p=>p.id===item.productId);return {...item,index,product:original&&campaignProduct(item,original)};});
  const matches=(r,type)=>type==='all'||(type==='photo'?!r.product?.imageApproved:type==='price'?!r.priceCents:!!r.priceCents&&r.product&&productIssues(r.product).length===0);
  const q=query.trim().toLocaleLowerCase('pt-BR');
@@ -22,10 +22,11 @@ export default function CampaignItemsTable({campaign,catalog,onChange,onAdd,onEd
  },[focusTarget,onFocusHandled]);
  const moveField=(event)=>{if(event.key!=='Enter')return;const fields=[...event.currentTarget.closest('table').querySelectorAll('[data-campaign-field]:not(:disabled)')];const index=fields.indexOf(event.currentTarget),next=fields[index+(event.shiftKey?-1:1)];event.preventDefault();(next||event.currentTarget).focus();};
  return <div className="campaign-table-area">
-  <div className="campaign-table-search"><label><Search/><span className="sr-only">Buscar nos produtos da campanha</span><input placeholder="Buscar dentro dos produtos adicionados" value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}}/></label></div>
-  <div className="campaign-table-filters">{[['all','Todos',LayoutGrid],['photo','Foto pendente',Image],['price','Sem preço',AlertCircle],['ready','Prontos',CheckCircle2]].map(([key,label,Icon])=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>{setFilter(key);setPage(1)}}><Icon size={18}/>{label}<span>{rows.filter(r=>matches(r,key)).length}</span></button>)}</div>
-  <div className="campaign-table-scroll"><table><thead><tr><th><input type="checkbox" aria-label="Selecionar produtos visíveis" checked={paged.length>0&&paged.every(r=>selected.includes(r.id))} onChange={e=>setSelected(e.target.checked?[...new Set([...selected,...paged.map(r=>r.id)])]:selected.filter(id=>!paged.some(r=>r.id===id)))}/></th><th>Produto e fragrâncias</th><th>Código interno / GTINs</th><th>Preço</th><th>Validade da campanha e do lote</th><th>Status da foto</th><th>Ações</th></tr></thead><tbody>{paged.map(r=><tr key={r.id}>
-   <td><input type="checkbox" aria-label={`Selecionar ${r.product?.name}`} checked={selected.includes(r.id)} onChange={e=>setSelected(e.target.checked?[...selected,r.id]:selected.filter(id=>id!==r.id))}/></td>
+  <div className="campaign-table-tools">
+   <div className="campaign-table-filters">{[['all','Todos',LayoutGrid],['photo','Foto pendente',Image],['price','Sem preço',AlertCircle],['ready','Prontos',CheckCircle2]].map(([key,label,Icon])=><button key={key} type="button" aria-pressed={filter===key} onClick={()=>{setFilter(key);setPage(1)}}><Icon size={18}/>{label}<span>{rows.filter(r=>matches(r,key)).length}</span></button>)}</div>
+   <div className="campaign-table-search"><label><Search/><span className="sr-only">Buscar nos produtos da campanha</span><input placeholder="Buscar dentro dos produtos adicionados" value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}}/></label></div>
+  </div>
+  <div className="campaign-table-scroll"><table><thead><tr><th>Produto e fragrâncias</th><th>Código interno / GTINs</th><th>Preço</th><th>Validade da campanha e do lote</th><th>Status da foto</th><th>Ações</th></tr></thead><tbody>{paged.map(r=><tr key={r.id}>
    <td><div className="campaign-product-cell">{r.product?.image?<img src={r.product.image} alt=""/>:<span className="campaign-no-photo">Sem foto</span>}<div><strong>{r.product?productDescription(r.product):'Produto indisponível'}</strong></div></div></td>
    <td>{r.product?.code}<small>{productBarcodes(r.product||{}).length?'GTINs: '+productBarcodes(r.product).join(' / '):'GTIN não informado'}</small></td>
    <td><label className="campaign-price-field"><span>R$</span><input aria-label={`Preço de ${r.product?.name}`} type="text" inputMode="numeric" placeholder="0,00" value={money(r.priceCents)} data-campaign-field data-item-id={r.id} data-field="price" onKeyDown={moveField} onChange={e=>update(r.id,{priceCents:Number(e.target.value.replace(/\D/g,''))||0})}/></label><select aria-label={`Unidade de ${r.product?.name}`} value={r.unit} data-campaign-field data-item-id={r.id} data-field="unit" onKeyDown={moveField} onChange={e=>update(r.id,{unit:e.target.value})}>{['un','kg','L','pacote'].map(u=><option key={u}>{u}</option>)}</select></td>
@@ -35,6 +36,5 @@ export default function CampaignItemsTable({campaign,catalog,onChange,onAdd,onEd
   </tr>)}</tbody></table></div>
   {pageCount>1&&<nav className="offer-pagination" aria-label="Paginação dos produtos da campanha"><button type="button" className="offer-secondary" disabled={page===1} onClick={()=>setPage(value=>value-1)}>Anterior</button><span aria-live="polite">Página {page} de {pageCount}</span><button type="button" className="offer-secondary" disabled={page===pageCount} onClick={()=>setPage(value=>value+1)}>Próxima</button></nav>}
   {!visible.length&&<div className="campaign-products-empty"><PackageOpen/><h3>{rows.length?'Nenhum produto corresponde a este filtro':'A campanha ainda não tem produtos'}</h3><p>{rows.length?'Limpe a busca ou escolha outro filtro.':'Escolha produtos do catálogo permanente. Você só precisará informar preço, unidade e vencimento.'}</p>{!rows.length&&<button className="offer-primary" onClick={onAdd}><Plus size={20}/> Escolher produtos do catálogo</button>}</div>}
-  <div className="campaign-table-bottom"><span>{selected.filter(id=>campaign.items.some(i=>i.id===id)).length} selecionados</span><p>Confira a identidade, os preços, as datas e as fotos antes da publicação.</p></div>
  </div>;
 }

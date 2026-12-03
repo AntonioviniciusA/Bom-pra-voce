@@ -6,8 +6,8 @@ afterEach(cleanup);
 const catalog=[{id:'a',name:'Arroz',code:'001',imageApproved:false},{id:'b',name:'Café',code:'002',imageApproved:false}];
 const campaign={items:[{id:'ia',productId:'a',priceCents:1999,unit:'un'},{id:'ib',productId:'b',priceCents:0,unit:'un'}]};
 function setup(campaignValue=campaign,catalogValue=catalog){const onChange=vi.fn(),onMove=vi.fn();render(<CampaignItemsTable campaign={campaignValue} catalog={catalogValue} onChange={onChange} onMove={onMove} onEdit={vi.fn()} onAdd={vi.fn()}/>);return {onChange,onMove};}
-test('filters missing prices and selects only the visible products',()=>{
- setup();fireEvent.click(screen.getByRole('button',{name:/Sem preço/}));expect(screen.queryByText('Arroz')).toBeNull();expect(screen.getByText('Café')).toBeTruthy();fireEvent.click(screen.getByLabelText('Selecionar produtos visíveis'));expect(screen.getByText('1 selecionados')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:/Todos/}));expect(screen.getByLabelText('Selecionar Arroz').checked).toBe(false);
+test('filters missing prices and restores all products',()=>{
+ setup();fireEvent.click(screen.getByRole('button',{name:/Sem preço/}));expect(screen.queryByText('Arroz')).toBeNull();expect(screen.getByText('Café')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:/Todos/}));expect(screen.getByText('Arroz')).toBeTruthy();
 });
 test('finds exact code and updates cents without changing other products',()=>{
  const {onChange}=setup();fireEvent.change(screen.getByPlaceholderText('Buscar dentro dos produtos adicionados'),{target:{value:'001'}});expect(screen.queryByText('Café')).toBeNull();fireEvent.change(screen.getByLabelText('Preço de Arroz'),{target:{value:'20.49'}});expect(onChange).toHaveBeenCalledWith({items:[{...campaign.items[0],priceCents:2049},campaign.items[1]]});

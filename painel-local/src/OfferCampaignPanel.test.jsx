@@ -1,6 +1,6 @@
 import React from 'react';
 import {afterEach,expect,test,vi} from 'vitest';
-import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
+import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import OfferCampaignPanel from './OfferCampaignPanel';
 import * as drafts from './services/productDrafts';
 import * as sensitive from './services/sensitiveAction';
@@ -39,7 +39,7 @@ test('apaga apenas o rascunho escolhido após confirmação',async()=>{
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Rascunho um'));
     expect(screen.queryByRole('heading',{name:'Rascunho um'})).toBeNull();
     expect(screen.getByRole('heading',{name:'Rascunho dois'})).toBeTruthy();
-    await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({campaigns:expect.arrayContaining([expect.objectContaining({id:'one',pendingDelete:true}),expect.objectContaining({id:'two'})])})));
+    await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({campaigns:expect.arrayContaining([expect.objectContaining({id:'one',pendingDelete:true}),expect.objectContaining({id:'two'})])}), expect.any(Function)));
   }finally{confirm.mockRestore();}
 });
 
@@ -51,7 +51,38 @@ test('keeps catalogue and campaign navigation as separate pages',async()=>{
   expect(screen.getByRole('heading',{name:'Produtos da campanha'})).toBeTruthy();
   fireEvent.click(screen.getAllByRole('button',{name:/Escolher produtos do catálogo/})[0]);
   expect(screen.getByRole('heading',{name:'Produtos'})).toBeTruthy();
-  expect(screen.getByText('Adicionando produtos ao')).toBeTruthy();
+   expect(screen.getByText(/Adicionar à/)).toBeTruthy();
+});
+
+test('shows the launch process in review and keeps save feedback in a toast',async()=>{
+  drafts.loadWorkspace.mockResolvedValue({revision:0,catalog:[],campaigns:[{id:'campaign',title:'Campanha',theme_key:'padrao',startDate:'2026-12-02',endDate:'2026-12-18',items:[]}]});
+  render(<OfferCampaignPanel/>);
+  fireEvent.click(await screen.findByRole('button',{name:/Abrir campanha/}));
+  expect(document.querySelector('.offer-save--toast')).toBeTruthy();
+  fireEvent.click(screen.getAllByRole('button',{name:'Conferir campanha'})[0]);
+  expect(screen.getByRole('heading',{name:'Caminho para lançar a campanha'})).toBeTruthy();
+  expect(screen.getByText('Enviar o rascunho após autorizar envios')).toBeTruthy();
+  expect(screen.queryByText('Etapa 4 de 4 · Conferência')).toBeNull();
+});
+
+test('reports local saving and confirmed synchronization in the toast',async()=>{
+  let phase, finish;
+  drafts.loadWorkspace.mockResolvedValue({revision:0,catalog:[],campaigns:[{id:'campaign',title:'Campanha',theme_key:'padrao',startDate:'2026-12-02',endDate:'2026-12-18',items:[]}]});
+  drafts.saveWorkspace.mockImplementation((data,onPhase)=>new Promise(resolve=>{
+    phase=onPhase;
+    onPhase('saved-local',1);
+    finish=()=>resolve({...data,revision:1,campaigns:data.campaigns.map(campaign=>({...campaign,remoteRevision:1,syncError:''}))});
+  }));
+  render(<OfferCampaignPanel/>);
+  fireEvent.click(await screen.findByRole('button',{name:/Abrir campanha/}));
+  fireEvent.click(screen.getByRole('button',{name:'1 Período'}));
+  fireEvent.change(screen.getByLabelText('Nome operacional'),{target:{value:'Campanha revisada'}});
+  expect(screen.getByText('Alterações não salvas')).toBeTruthy();
+  await waitFor(()=>expect(screen.getByText('Salvo neste computador')).toBeTruthy());
+  await act(async()=>phase('syncing'));
+  expect(screen.getByText('Sincronizando…')).toBeTruthy();
+  await act(async()=>finish());
+  expect(screen.getByText('Sincronizado')).toBeTruthy();
 });
 
 test('imports eligible campaign products from an exact GTIN list',async()=>{
@@ -121,7 +152,7 @@ test('calendar offers a normal campaign or an explicit seasonal theme for Decemb
   expect(screen.getByRole('option',{name:/Natal \(sugestão do calendário\)/})).toBeTruthy();
   expect(screen.getByRole('option',{name:'Carnaval'})).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Criar rascunho'}));
-  await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({campaigns:expect.arrayContaining([expect.objectContaining({startDate:'2026-12-01',theme_key:'padrao',campaignType:'weekly'})])})));
+  await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({campaigns:expect.arrayContaining([expect.objectContaining({startDate:'2026-12-01',theme_key:'padrao',campaignType:'weekly'})])}), expect.any(Function)));
 });
 
 test('prepares an unpublished Christmas 2026 draft without inventing offers',async()=>{
@@ -131,7 +162,7 @@ test('prepares an unpublished Christmas 2026 draft without inventing offers',asy
   fireEvent.click(await screen.findByRole('button',{name:'Calendário'}));
   fireEvent.click(screen.getByRole('button',{name:'Períodos prontos: Natal e Ano Novo'}));
   fireEvent.click(screen.getByRole('button',{name:'Preparar Natal 2026'}));
-  await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({campaigns:expect.arrayContaining([expect.objectContaining({templateKey:'natal-2026',title:'Natal à mesa',theme_key:'natal',startDate:'2026-12-01',endDate:'2026-12-25',items:[]})])})));
+  await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({campaigns:expect.arrayContaining([expect.objectContaining({templateKey:'natal-2026',title:'Natal à mesa',theme_key:'natal',startDate:'2026-12-01',endDate:'2026-12-25',items:[]})])}), expect.any(Function)));
 });
 
 test('calendar prepares New Year 2027 from a ready period without products',async()=>{
@@ -141,7 +172,7 @@ test('calendar prepares New Year 2027 from a ready period without products',asyn
   fireEvent.click(await screen.findByRole('button',{name:'Calendário'}));
   fireEvent.click(screen.getByRole('button',{name:'Períodos prontos: Natal e Ano Novo'}));
   fireEvent.click(screen.getByRole('button',{name:'Preparar Ano Novo 2027'}));
-  await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({campaigns:expect.arrayContaining([expect.objectContaining({templateKey:'ano-novo-2027',title:'Ano Novo',theme_key:'ano-novo',startDate:'2026-12-26',endDate:'2027-01-01',items:[]})])})));
+  await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({campaigns:expect.arrayContaining([expect.objectContaining({templateKey:'ano-novo-2027',title:'Ano Novo',theme_key:'ano-novo',startDate:'2026-12-26',endDate:'2027-01-01',items:[]})])}), expect.any(Function)));
   expect(screen.getByRole('button',{name:'1 Período'}).getAttribute('aria-current')).toBe('step');
 });
 
@@ -164,7 +195,10 @@ test('moves between period and theme steps without changing the campaign',async(
   expect(screen.getByLabelText(/Início da campanha/).value).toBe('2026-12-01');
   expect(screen.getByLabelText(/Fim da campanha/).value).toBe('2026-12-25');
   fireEvent.click(screen.getByRole('button',{name:'2 Tema visual'}));
-  fireEvent.click(screen.getByRole('button',{name:'Escolher tema'}));
+  expect(screen.getByRole('textbox',{name:'Buscar tema'})).toBeTruthy();
+  expect(screen.queryByRole('dialog',{name:'Escolher tema visual'})).toBeNull();
+  expect(screen.queryByText('Simulação do tema no site')).toBeNull();
+  expect(screen.queryByText('Importar tema JSON')).toBeNull();
   expect(screen.getByRole('button',{name:/Natal Comemorativas/}).getAttribute('aria-pressed')).toBe('true');
 });
 
@@ -181,12 +215,10 @@ test('wizard validates dates, moves forward and back, and keeps the chosen theme
   fireEvent.change(screen.getByLabelText(/Fim da campanha/),{target:{value:'2026-12-25'}});
   fireEvent.click(screen.getByRole('button',{name:'Continuar para tema'}));
   expect(screen.getByRole('button',{name:'2 Tema visual'}).getAttribute('aria-current')).toBe('step');
-  fireEvent.click(screen.getByRole('button',{name:'Escolher tema'}));
   fireEvent.click(screen.getByRole('button',{name:/Natal Comemorativas/}));
   fireEvent.click(screen.getByRole('button',{name:'Continuar para produtos'}));
   expect(screen.getByRole('heading',{name:'Produtos da campanha'})).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Etapa anterior'}));
-  fireEvent.click(screen.getByRole('button',{name:'Escolher tema'}));
   expect(screen.getByRole('button',{name:/Natal Comemorativas/}).getAttribute('aria-pressed')).toBe('true');
 });
 
@@ -303,7 +335,7 @@ test('reviews one image and persists its approval immediately',async()=>{
   expect(screen.getByText(/Produto 1 de 2/)).toBeTruthy();
   expect(screen.getByRole('button',{name:/Próxima imagem/}).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button',{name:'Aprovar esta imagem'}));
-  await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({catalog:expect.arrayContaining([expect.objectContaining({id:'pending',imageApproved:true})])})));
+  await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({catalog:expect.arrayContaining([expect.objectContaining({id:'pending',imageApproved:true})])}), expect.any(Function)));
   expect(await screen.findByText('Imagem conferida e salva neste computador.')).toBeTruthy();
   expect(screen.getByText('Conferida')).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:/Próxima imagem/}));

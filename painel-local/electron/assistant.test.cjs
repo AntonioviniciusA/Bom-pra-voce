@@ -47,6 +47,28 @@ test("opens only a uniquely named visible campaign", () => {
   assert.equal(dom.window.eval(assistantScript({action:'open-campaign',title:'Ano Novo 2027'})).code,'CAMPAIGN_NOT_VISIBLE');
 });
 
+test("fills campaign list and includes only entries reported ready", () => {
+  const dom = new JSDOM('<details class="offer-list-import"><textarea></textarea><div class="offer-list-results"><span><strong>123</strong><small>Pronto</small></span></div><button>Incluir 1 produto da lista</button></details>', { runScripts: "outside-only" });
+  let included = false;
+  dom.window.document.querySelector('button').addEventListener('click', () => { included = true; });
+  const filled = dom.window.eval(assistantScript({ action: 'fill-campaign-list', codes: ['123', '456'] }));
+  assert.equal(filled.entries, 2);
+  assert.equal(dom.window.document.querySelector('textarea').value, '123\n456');
+  assert.equal(dom.window.eval(assistantScript({ action: 'include-campaign-list' })).included, 1);
+  assert.equal(included, true);
+  dom.window.document.querySelector('small').textContent = 'Não encontrado';
+  assert.equal(dom.window.eval(assistantScript({ action: 'include-campaign-list' })).code, 'CAMPAIGN_LIST_NEEDS_REVIEW');
+});
+
+test("edits only the campaign row with the exact product code", () => {
+  const dom = new JSDOM('<div class="campaign-table-area"><table><tbody><tr><td></td><td></td><td>01<small>Sem GTIN</small></td><td><input data-field="price"></td></tr><tr><td></td><td></td><td>02<small>Sem GTIN</small></td><td><input data-field="price"></td></tr></tbody></table></div>', { runScripts: "outside-only" });
+  const result = dom.window.eval(assistantScript({ action: 'set-campaign-item', code: '02', field: 'price', value: '9,99' }));
+  assert.equal(result.ok, true);
+  assert.equal(dom.window.document.querySelectorAll('[data-field="price"]')[0].value, '');
+  assert.equal(dom.window.document.querySelectorAll('[data-field="price"]')[1].value, '9,99');
+  assert.equal(dom.window.eval(assistantScript({ action: 'set-campaign-item', code: '03', field: 'price', value: '9,99' })).code, 'CAMPAIGN_ITEM_NOT_VISIBLE');
+});
+
 test("limits editor navigation and scrolling to the campaign content area", () => {
   const dom = new JSDOM('<div class="offer-panel"><div class="offer-page"><h1>Nova campanha</h1></div></div><nav class="offer-editor-nav"><button>1 Período</button><button>2 Tema visual</button><button>3 Produtos</button><button>4 Conferência</button></nav>', { runScripts: "outside-only" });
   let selected='';
