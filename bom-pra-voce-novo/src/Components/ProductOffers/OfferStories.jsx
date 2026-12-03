@@ -60,7 +60,7 @@ function GuidedTour({onFinish}) {
   </div>;
 }
 
-export default function OfferStories({campaign, items, onVisualReady, preview=false, previewDocument}) {
+export default function OfferStories({campaign, items, onVisualReady, previewDocument}) {
   const categories = useMemo(() => {
     const known = productCategories.map(category => ({
       ...category,
@@ -260,10 +260,10 @@ export default function OfferStories({campaign, items, onVisualReady, preview=fa
       </div>
       <button ref={closeButton} className="offer-story-viewer__close" type="button" onClick={close} aria-label="Fechar stories"><X /></button>
       <button className="offer-story-viewer__pause" type="button" onClick={togglePlayback} aria-label={isPaused ? 'Retomar story' : 'Pausar story'} aria-pressed={isPaused}>{isPaused ? <Play/> : <Pause/>}</button>
-      {!preview&&<ShareDownloadMenu campaign={campaign} items={campaign.items?.length ? campaign.items : items} item={activeItem}
+      <ShareDownloadMenu campaign={campaign} items={campaign.items?.length ? campaign.items : items} item={activeItem}
         getArtwork={() => createProductStory(campaign, activeItem)} onOpen={pausePlayback}
         triggerClassName="offer-story-viewer__share" triggerLabel="Compartilhar ou baixar esta oferta"
-        triggerContent={<Share2 aria-hidden="true"/>}/>}
+        triggerContent={<Share2 aria-hidden="true"/>}/>
       <button className="offer-story-viewer__previous" type="button" onPointerDown={startHold} onPointerUp={() => finishHold(-1)} onPointerCancel={() => finishHold()} onClick={event => {if (event.detail === 0) move(-1);}} aria-label="Oferta anterior"><ChevronLeft /></button>
       <article ref={card} className="offer-story-card" data-custom-theme={campaign.themeProfile?'true':undefined} style={campaign.themeProfile?{'--story-profile-accent':campaign.themeProfile.accent}:undefined} onPointerDown={startHold} onPointerUp={() => finishHold()} onPointerCancel={() => finishHold()}>
         <div className="offer-story-card__brand"><img src={originalLogo} alt="Bom pra você Supermercado" /></div>{campaign.themeProfile?.storyArt&&<img className="offer-story-card__custom-art" src={campaign.themeProfile.storyArt} alt=""/>}

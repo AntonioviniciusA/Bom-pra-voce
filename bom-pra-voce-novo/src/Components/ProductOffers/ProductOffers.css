@@ -250,6 +250,37 @@ body.offer-story-open{overflow:hidden}
 .offer-story-viewer--natal .offer-story-card{background:#35004c url('../../images/offer-themes/natal/moldura-natalina-original.png') center/cover no-repeat}
 .offer-story-viewer--natal .offer-story-card__period{display:block;margin-top:5px;color:#fff;font-size:.8em}
 
+/* O mesmo enquadramento e a mesma hierarquia acompanham qualquer tema escolhido no painel. */
+@media(max-width:700px){
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card{gap:10px;padding:max(76px,calc(env(safe-area-inset-top) + 68px)) 16px max(20px,env(safe-area-inset-bottom));overflow:hidden}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__brand{width:min(58%,190px);padding:0;filter:drop-shadow(0 2px 5px #000a)}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__brand img{height:38px}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__campaign{margin:0;padding:7px 10px;border-radius:10px;background:#230035dc;color:#fff200;font-size:clamp(15px,4.2vw,20px);line-height:1.15;text-align:center;overflow-wrap:anywhere;text-wrap:balance}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__photo{border-radius:18px;background:transparent;box-shadow:none}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__photo img{filter:drop-shadow(0 10px 12px #0008)}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__copy{display:block;min-width:0;max-height:40dvh;overflow-y:auto;padding:12px 14px;border:1px solid #ffffff5c;border-radius:14px;background:#230035ed;box-shadow:0 5px 18px #0007}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__details>span{display:block;font-size:12px}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card h3{display:block;overflow:visible;margin:3px 0 7px;font-size:clamp(21px,5.8vw,28px);line-height:1.12;-webkit-line-clamp:unset}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__details>p{font-size:13px;line-height:1.25}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__price{margin-top:9px;padding-top:8px;border-top:1px solid #ffffff55;font-size:clamp(31px,8.5vw,42px);text-align:right}
+}
+@media(max-width:700px) and (max-height:700px){
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card{gap:5px;padding-top:max(68px,calc(env(safe-area-inset-top) + 60px));padding-bottom:10px}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__brand img{height:28px}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__campaign{font-size:15px;padding-block:5px}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card__copy{max-height:45dvh;padding:8px 11px}
+  .offer-story-viewer:not(.offer-story-viewer--black-friday) .offer-story-card h3{font-size:19px}
+}
+
+/* Marca oficial preservada em uma assinatura quadrada nos Stories de todos os temas. */
+@media(max-width:700px){
+  .offer-story-viewer .offer-story-card .offer-story-card__brand{display:grid;place-items:center;width:100px;height:100px;justify-self:center;padding:8px;border:2px solid #fff200;border-radius:18px;background:#230035;box-shadow:0 7px 20px #0008;filter:none}
+  .offer-story-viewer .offer-story-card .offer-story-card__brand img{display:block;width:100%;height:100%;object-fit:contain;filter:none}
+}
+@media(max-width:700px) and (max-height:700px){
+  .offer-story-viewer .offer-story-card .offer-story-card__brand{width:78px;height:78px;padding:5px;border-radius:14px}
+}
+
 /* O acesso aos detalhes ocupa o canto oposto ao compartilhamento. */
 .product-offer .product-offer__details{margin:0}
 .product-offer .product-offer__details>summary{position:absolute;z-index:4;top:8px;left:8px;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:8px;border:0;border-radius:10px;background:#fff;color:#000;box-shadow:0 2px 8px #23133122;list-style:none;cursor:pointer}

@@ -7,6 +7,11 @@ import regularFontUrl from '../../fonts/BarlowCondensed-Bold.ttf';
 import heavyFontUrl from '../../fonts/BarlowCondensed-Black.ttf';
 async function load(url){const response=await fetch(url);if(!response.ok)throw new Error('Foto indisponível.');return createImageBitmap(await response.blob());}
 function contain(ctx,image,x,y,w,h){const scale=Math.min(w/image.width,h/image.height);ctx.drawImage(image,x+(w-image.width*scale)/2,y+(h-image.height*scale)/2,image.width*scale,image.height*scale);}
+function squareLogo(ctx,logo,x,y,size){
+  ctx.fillStyle='#230035';ctx.beginPath();ctx.roundRect(x,y,size,size,26);ctx.fill();
+  ctx.strokeStyle='#fff200';ctx.lineWidth=7;ctx.stroke();
+  contain(ctx,logo,x+12,y+12,size-24,size-24);
+}
 async function loadOfferFonts(){if(typeof FontFace!=='function'||!document.fonts)return;for(const [url,weight] of [[regularFontUrl,'700'],[heavyFontUrl,'900']]){const face=await new FontFace('Offer Condensed',`url(${url})`,{weight}).load();if(![...document.fonts].some(item=>item.family===face.family&&item.weight===face.weight))document.fonts.add(face);}}
 function centered(ctx,value,y,size,color='#fff'){ctx.fillStyle=color;ctx.font=`900 ${size}px 'Offer Condensed', Arial, sans-serif`;ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(value,540,y);ctx.textAlign='left';}
 export function text(ctx,value,x,y,width,height,size=48){
@@ -33,15 +38,16 @@ export async function createProductStory(campaign,item){
       const frameWidth=background.width*frameScale,frameHeight=background.height*frameScale;
       ctx.drawImage(background,(1080-frameWidth)/2,(1920-frameHeight)/2,frameWidth,frameHeight);
       if(customArt)contain(ctx,customArt,760,35,260,220);
-      ctx.fillStyle='#fff200';ctx.fillRect(290,115,500,120);contain(ctx,logo,310,125,460,100);
-      ctx.fillStyle='#fffbe5';ctx.font="bold 68px Georgia, serif";ctx.textAlign='center';ctx.textBaseline='top';
-      ctx.fillText(campaign.title,540,270,910);
+      squareLogo(ctx,logo,435,65,210);
+      ctx.fillStyle='#fffbe5';ctx.textAlign='left';
+      text(ctx,campaign.title,130,285,820,130,58);
+      ctx.textAlign='center';
       const day=value=>value?.split('-').reverse().join('/');
       ctx.font="900 34px 'Offer Condensed', Arial, sans-serif";
-      ctx.fillText(`DE ${day(campaign.startDate)} A ${day(campaign.endDate)}`,540,375,820);
-      ctx.fillStyle='rgba(255,255,255,.96)';ctx.beginPath();ctx.roundRect(108,455,864,1050,35);ctx.fill();
-      contain(ctx,photo,155,490,770,600);
-      ctx.fillStyle='#230052';text(ctx,item.product.name.toLocaleUpperCase('pt-BR'),165,1100,750,135,56);
+      ctx.fillText(`DE ${day(campaign.startDate)} A ${day(campaign.endDate)}`,540,430,820);
+      ctx.fillStyle='rgba(35,0,53,.88)';ctx.beginPath();ctx.roundRect(108,500,864,1005,35);ctx.fill();
+      contain(ctx,photo,155,520,770,570);
+      ctx.fillStyle='#fff';text(ctx,item.product.name.toLocaleUpperCase('pt-BR'),165,1100,750,135,56);
       const detail=[item.product.variant,item.product.content].filter(Boolean).join(' · ');
       if(detail)text(ctx,detail,165,1230,750,65,28);
       ctx.drawImage(priceBrush,155,1310,770,145);
@@ -58,9 +64,9 @@ export async function createProductStory(campaign,item){
       ctx.fillStyle='#160019';ctx.fillRect(0,0,1080,1920);ctx.drawImage(background,0,0,1080,1920);
       ctx.fillStyle='rgba(18,0,25,.28)';ctx.fillRect(0,0,1080,1920);
       if(customArt)contain(ctx,customArt,800,20,220,220);
-      ctx.fillStyle='#fff200';ctx.fillRect(250,55,580,132);contain(ctx,logo,275,75,530,92);
-      centered(ctx,'SELEÇÃO',220,70);centered(ctx,'BLACK',286,154);centered(ctx,'FRIDAY',430,154,'#fff200');
-      centered(ctx,(campaign.title||'OFERTAS').toLocaleUpperCase('pt-BR').replace(/BLACK FRIDAY/g,'').trim()||'OFERTAS',595,46);
+      squareLogo(ctx,logo,435,35,210);
+      centered(ctx,'SELEÇÃO',260,70);centered(ctx,'BLACK',326,154);centered(ctx,'FRIDAY',470,154,'#fff200');
+      centered(ctx,(campaign.title||'OFERTAS').toLocaleUpperCase('pt-BR').replace(/BLACK FRIDAY/g,'').trim()||'OFERTAS',610,46);
       ctx.save();ctx.shadowColor='#000a';ctx.shadowBlur=28;ctx.shadowOffsetY=16;contain(ctx,photo,95,660,890,575);ctx.restore();
       ctx.fillStyle='#fff';text(ctx,item.product.name.toLocaleUpperCase('pt-BR'),110,1245,860,125,48);
       const detail=[item.product.variant,item.product.content].filter(Boolean).join(' · ').toLocaleUpperCase('pt-BR');if(detail)text(ctx,detail,110,1370,860,58,29);
@@ -77,9 +83,9 @@ export async function createProductStory(campaign,item){
     ctx.fillStyle=campaign.themeProfile?.accent||'#502474';ctx.fillRect(0,0,1080,1920);
     if(newYear)contain(ctx,background,750,25,260,230);
     if(customArt)contain(ctx,customArt,760,20,260,220);
-    ctx.fillStyle='#fff';ctx.fillRect(60,250,960,1420);contain(ctx,logo,320,265,440,100);
-    ctx.fillStyle='#502474';text(ctx,campaign.title,100,385,880,100,50);
-    contain(ctx,photo,130,500,820,500);
+    ctx.fillStyle='#fff';ctx.fillRect(60,250,960,1420);squareLogo(ctx,logo,440,270,200);
+    ctx.fillStyle='#502474';text(ctx,campaign.title,100,485,880,100,50);
+    contain(ctx,photo,130,600,820,420);
     ctx.fillStyle='#24202b';text(ctx,item.product.name,100,1020,880,140,56);
     text(ctx,[item.product.variant,item.product.content].filter(Boolean).join(' · '),100,1175,880,70,30);
     ctx.fillStyle='#502474';text(ctx,`${(item.priceCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})} / ${item.unit}`,100,1255,880,100,76);

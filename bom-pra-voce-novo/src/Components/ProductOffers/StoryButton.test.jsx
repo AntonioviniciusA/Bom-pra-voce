@@ -57,3 +57,12 @@ test('reports a native share failure without disabling the menu',async()=>{
  expect(await screen.findByRole('status')).toHaveTextContent('Compartilhamento bloqueado');
  expect(screen.getByRole('button',{name:/Baixar arte do produto/})).toBeEnabled();
 });
+
+test('opens sharing options in the local preview without exposing an unpublished link',async()=>{
+ createProductStory.mockResolvedValue(new File(['story'],'oferta.png',{type:'image/png'}));
+ render(<StoryButton campaign={campaign} item={item} preview/>);
+ openMenu();
+ expect(screen.getByRole('dialog',{name:'Opções para Arroz'})).toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:/Copiar link/})).not.toBeInTheDocument();
+ await waitFor(()=>expect(screen.getByRole('button',{name:/Baixar arte do produto/})).toBeEnabled());
+});

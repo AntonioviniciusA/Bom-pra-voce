@@ -14,7 +14,7 @@ export default function StoryButton({campaign,item,preview}){
   link.searchParams.set('campanha',campaign.id);
   link.searchParams.set('produto',item.product.id);
   return <ShareDownloadMenu campaign={campaign} items={campaign.items || [item]} item={item} getArtwork={getArtwork}
-    shareUrl={link.href}
-    triggerClassName="product-offer__share" triggerLabel={`Compartilhar ${item.product.name}`} disabled={preview}
+    shareUrl={preview?undefined:link.href}
+    triggerClassName="product-offer__share" triggerLabel={`Compartilhar ${item.product.name}`}
     triggerContent={<><Share2 size={18} aria-hidden="true"/><span>Compartilhar</span></>}/>;
 }

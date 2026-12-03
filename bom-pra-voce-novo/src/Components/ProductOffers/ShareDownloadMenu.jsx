@@ -39,12 +39,13 @@ export default function ShareDownloadMenu({
       if (event.key === 'Escape') closePanel();
       if (event.type === 'pointerdown' && !wrapper.current?.contains(event.target)) closePanel();
     };
-    document.addEventListener('keydown', close);
-    document.addEventListener('pointerdown', close);
+    const ownerDocument = wrapper.current?.ownerDocument || document;
+    ownerDocument.addEventListener('keydown', close);
+    ownerDocument.addEventListener('pointerdown', close);
     requestAnimationFrame(() => firstAction.current?.focus());
     return () => {
-      document.removeEventListener('keydown', close);
-      document.removeEventListener('pointerdown', close);
+      ownerDocument.removeEventListener('keydown', close);
+      ownerDocument.removeEventListener('pointerdown', close);
     };
   }, [open]);
 
