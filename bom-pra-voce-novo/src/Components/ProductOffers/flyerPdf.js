@@ -163,10 +163,10 @@ function drawHeader(ctx, campaign, assets, blackFriday) {
   if (assets.customArt) drawContained(ctx, assets.customArt, 1010, 12, 210, 210);
   if (assets.logo) drawContained(ctx, assets.logo, 38, 65, 345, 90);
   const heading = campaign.title || 'Ofertas';
-  drawFittedLines(ctx, heading, 800, 34, 780, 2, {startSize:58, minSize:32, weight:700, lineHeight:1, color:'#fff9e7', align:'center', fontFamily:'Georgia', style:'italic'});
+  drawFittedLines(ctx, heading, 765, 34, blackFriday ? 620 : 780, 2, {startSize:58, minSize:32, weight:700, lineHeight:1, color:'#fff9e7', align:'center', fontFamily:'Georgia', style:'italic'});
   ctx.fillStyle = blackFriday ? '#fff200' : '#f58214'; roundedRect(ctx, 545, 163, 380, 48, 20); ctx.fill();
   ctx.fillStyle = '#270044'; ctx.font = `900 27px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(formatPeriod(campaign.startDate, campaign.endDate).replace('Válido de ','De '), 735, 172);
-  if (blackFriday && assets.tag) { ctx.save(); ctx.translate(1110, 100); ctx.rotate(.10); ctx.drawImage(assets.tag, -70, -78, 140, 154); ctx.restore(); }
+  if (blackFriday && assets.tag) { ctx.save(); ctx.translate(1170, 82); ctx.rotate(.10); ctx.drawImage(assets.tag, -50, -55, 100, 110); ctx.restore(); }
 }
 
 function drawFooter(ctx, campaign, assets, pageNumber, pageCount, blackFriday) {
