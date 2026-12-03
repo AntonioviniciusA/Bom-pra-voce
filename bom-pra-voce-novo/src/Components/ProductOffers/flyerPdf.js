@@ -162,9 +162,9 @@ function drawHeader(ctx, campaign, assets, blackFriday) {
   if (!assets.flyerBackground) {ctx.fillStyle = 'rgba(20, 0, 31, .28)'; ctx.fillRect(0, 0, PAGE_WIDTH, 242);}
   if (assets.customArt) drawContained(ctx, assets.customArt, 1010, 12, 210, 210);
   if (assets.logo) drawContained(ctx, assets.logo, 38, 65, 345, 90);
-  const heading = blackFriday ? 'Black Friday' : (campaign.title || 'Ofertas');
+  const heading = campaign.title || 'Ofertas';
   drawFittedLines(ctx, heading, 800, 34, 780, 2, {startSize:58, minSize:32, weight:700, lineHeight:1, color:'#fff9e7', align:'center', fontFamily:'Georgia', style:'italic'});
-  ctx.fillStyle = '#f58214'; roundedRect(ctx, 545, 163, 380, 48, 20); ctx.fill();
+  ctx.fillStyle = blackFriday ? '#fff200' : '#f58214'; roundedRect(ctx, 545, 163, 380, 48, 20); ctx.fill();
   ctx.fillStyle = '#270044'; ctx.font = `900 27px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(formatPeriod(campaign.startDate, campaign.endDate).replace('Válido de ','De '), 735, 172);
   if (blackFriday && assets.tag) { ctx.save(); ctx.translate(1110, 100); ctx.rotate(.10); ctx.drawImage(assets.tag, -70, -78, 140, 154); ctx.restore(); }
 }

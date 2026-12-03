@@ -95,7 +95,7 @@ export async function createProductStory(campaign, item) {
     }
     contain(ctx, logo, 135, 105, 810, 170);
     centeredLines(ctx, campaign.title || 'Ofertas', 292, 850, 3, 77, '#fff9e7', 700, 'Georgia');
-    ctx.fillStyle = '#f58214'; ctx.beginPath(); ctx.roundRect(235, 553, 610, 74, 18); ctx.fill();
+    ctx.fillStyle = campaign.theme_key === 'black-friday' ? '#fff200' : '#f58214'; ctx.beginPath(); ctx.roundRect(235, 553, 610, 74, 18); ctx.fill();
     const period = campaign.startDate && campaign.endDate ? `De ${day(campaign.startDate)} a ${day(campaign.endDate)}` : 'Consulte a validade';
     centeredLines(ctx, period, 566, 560, 1, 40, '#270044', 900, '"Offer Condensed"');
     ctx.save(); ctx.shadowColor = '#16001eaa'; ctx.shadowBlur = 28; ctx.shadowOffsetY = 16;

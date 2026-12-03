@@ -5,6 +5,8 @@ import {createCampaignFlyerPdf} from './flyerPdf';
 test('export uses the theme selected in the panel and its campaign overrides', () => {
   const base = seasonalTheme('natal');
   expect(exportTheme({theme_key:'natal'})).toMatchObject({desktopArt:base.desktop, mobileArt:base.mobile, storyBackground:base.storyBackground, flyerArt:base.flyerBackground});
+  const blackFriday = seasonalTheme('black-friday');
+  expect(exportTheme({theme_key:'black-friday'})).toMatchObject({storyBackground:blackFriday.storyBackground, flyerArt:blackFriday.flyerBackground});
   expect(exportTheme({theme_key:'natal',themeProfile:{desktopArt:'data:image/png;base64,YQ==',storyArt:'data:image/png;base64,Yg==',flyerArt:'data:image/png;base64,Yw==',accent:'#230035',background:'#fffdf7'}}))
     .toMatchObject({desktopArt:'data:image/png;base64,YQ==',storyArt:'data:image/png;base64,Yg==',flyerArt:'data:image/png;base64,Yw==',accent:'#230035',background:'#fffdf7'});
 });
