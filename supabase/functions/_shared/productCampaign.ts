@@ -4,7 +4,7 @@ import { HttpError } from './http.ts';
 const categories = ['hortifruti','acougue','mercearia','bebidas','limpeza','higiene','padaria','frios','utilidades'];
 const themes = ['padrao','verao','volta-a-rotina','carnaval','volta-as-aulas','consumidor','pascoa','maes','festa-junina','namorados','ferias','inverno','pais','primavera','setembro-amarelo','criancas','outubro-rosa','black-friday','natal','ano-novo','aniversario-loja'];
 const campaignTypes = ['weekly','seasonal','commercial','institutional'];
-const themeArtSlots = ['desktopArt','mobileArt','storyArt'];
+const themeArtSlots = ['desktopArt','mobileArt','storyArt','flyerArt'];
 const luminance=(value:string)=>[1,3,5].map(index=>parseInt(value.slice(index,index+2),16)/255).map(channel=>channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4).reduce((sum,channel,index)=>sum+channel*[.2126,.7152,.0722][index],0);
 function fail(message: string): never { throw new HttpError(422,'INVALID_CAMPAIGN',message); }
 function string(value: unknown, max: number, required = true): string {
@@ -18,7 +18,7 @@ function date(value: unknown): string {
 }
 export function validateThemeProfile(input:any,baseUrl:string){
   if(input==null)return null;
-  if(typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!['id','name','baseKey','accent','background','desktopArt','mobileArt','storyArt','revision'].includes(key)))fail('Tema personalizado inválido.');
+  if(typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!['id','name','baseKey','accent','background','desktopArt','mobileArt','storyArt','flyerArt','revision'].includes(key)))fail('Tema personalizado inválido.');
   const name=string(input.name,80),id=string(input.id,80),baseKey=string(input.baseKey,40);
   if(!themes.includes(baseKey)||!/^#[0-9a-fA-F]{6}$/.test(input.accent)||!/^#[0-9a-fA-F]{6}$/.test(input.background)||!Number.isSafeInteger(input.revision)||input.revision<1)fail('Revise o tema personalizado.');
   if(luminance(input.accent)>.18||luminance(input.background)<.65)fail('O tema precisa de destaque escuro e fundo claro.');

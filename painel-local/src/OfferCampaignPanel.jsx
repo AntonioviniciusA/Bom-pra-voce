@@ -42,6 +42,7 @@ import { panelErrorMessage } from "./services/diagnostics";
 import { requireSensitiveAction } from "./services/sensitiveAction";
 import CampaignItemsTable from "./CampaignItemsTable";
 import ProductPreview from "./ProductPreview";
+import FlyerPreview from "./FlyerPreview";
 import ProductPublication from "./ProductPublication";
 import SeasonalThemePicker from "./SeasonalThemePicker";
 import ImageLibraryEditor from "./ImageLibraryEditor";
@@ -1308,6 +1309,7 @@ function Review({ campaign, catalog, onBack, persist, onFix }) {
         <section>
           <h2>Prévia da campanha no site</h2>
           <ProductPreview campaign={campaignPreview(campaign, catalog)} />
+          <FlyerPreview campaign={campaignPreview(campaign, catalog)} />
         </section>
         <aside>
           <h2>Checklist da conferência</h2>

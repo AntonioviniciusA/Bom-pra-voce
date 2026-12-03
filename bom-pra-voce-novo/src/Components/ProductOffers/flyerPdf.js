@@ -1,15 +1,16 @@
 import logoUrl from '../../images/Logo.png';
-import blackFridayBackgroundUrl from '../../images/offer-themes/black-friday/explosao-neon-roxa-dourada.png';
 import blackFridayTagUrl from '../../images/offer-themes/black-friday/black-friday-etiqueta-desconto-3d.png';
 import blackFridayMegaphoneUrl from '../../images/offer-themes/black-friday/black-friday-megafone-3d.png';
 import priceBrushUrl from '../../images/offer-themes/compartilhados/preco-pincel-v2.png';
 import regularFontUrl from '../../fonts/BarlowCondensed-Bold.ttf';
 import heavyFontUrl from '../../fonts/BarlowCondensed-Black.ttf';
 import italicFontUrl from '../../fonts/BarlowCondensed-ExtraBoldItalic.ttf';
+import {exportTheme} from './exportTheme';
+import {assertProductCutout} from './productCutout';
 
 const PAGE_WIDTH = 1240;
 const PAGE_HEIGHT = 1754;
-const PRODUCTS_PER_PAGE = 9;
+const PRODUCTS_PER_PAGE = 4;
 const FONT_FAMILY = 'Flyer Condensed';
 
 function encodeText(value) {
@@ -61,10 +62,10 @@ function wrapLines(ctx, value, maxWidth, maxLines = Infinity) {
 }
 
 function drawFittedLines(ctx, value, x, y, maxWidth, maxLines, options = {}) {
-  const {startSize = 34, minSize = 22, weight = 700, lineHeight = 1.02, color = '#fff', align = 'left'} = options;
+  const {startSize = 34, minSize = 22, weight = 700, lineHeight = 1.02, color = '#fff', align = 'left', fontFamily = FONT_FAMILY, style = ''} = options;
   let lines = [], size = startSize;
   for (; size >= minSize; size -= 2) {
-    ctx.font = `${weight} ${size}px "${FONT_FAMILY}", Arial, sans-serif`;
+    ctx.font = `${style} ${weight} ${size}px "${fontFamily}", Arial, sans-serif`;
     lines = wrapLines(ctx, value, maxWidth, maxLines + 1);
     if (lines.length <= maxLines && lines.every(line => ctx.measureText(line).width <= maxWidth)) break;
   }
@@ -126,80 +127,64 @@ function roundedRect(ctx, x, y, width, height, radius) {
 }
 
 function drawProduct(ctx, item, image, assets, x, y, width, height, blackFriday) {
-  const textX = x + 18, textWidth = width - 36, photoHeight = 150;
-  ctx.save(); ctx.shadowColor = 'rgba(44, 24, 61, .12)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
-  ctx.fillStyle = '#fff'; roundedRect(ctx, x, y, width, height, 18); ctx.fill(); ctx.restore();
-  ctx.strokeStyle = '#d5d1d9'; ctx.lineWidth = 2; roundedRect(ctx, x, y, width, height, 18); ctx.stroke();
+  const textX = x + 26, textWidth = width - 52, photoHeight = 300;
   ctx.save();
   if (image) {
-    ctx.shadowColor = 'rgba(34, 18, 45, .18)'; ctx.shadowBlur = 15; ctx.shadowOffsetY = 8;
-    drawContained(ctx, image, x + 42, y + 10, width - 84, photoHeight);
-  } else {
-    ctx.fillStyle = '#6c5c76'; ctx.textAlign = 'center'; ctx.font = `700 21px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText('Imagem em preparação', x + width / 2, y + 112);
+    ctx.shadowColor = 'rgba(0, 0, 0, .6)'; ctx.shadowBlur = 15; ctx.shadowOffsetY = 8;
+    drawContained(ctx, image, x + 75, y + 10, width - 150, photoHeight);
   }
   ctx.restore();
-  let textY = y + photoHeight + 20;
+  let textY = y + photoHeight + 25;
   if (item.product.brand) {
-    ctx.fillStyle = '#4c1388'; ctx.font = `700 16px "${FONT_FAMILY}", Arial, sans-serif`;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(String(item.product.brand).toLocaleUpperCase('pt-BR'), textX, textY); textY += 17;
+    ctx.fillStyle = '#ffe600'; ctx.font = `700 22px "${FONT_FAMILY}", Arial, sans-serif`;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(String(item.product.brand).toLocaleUpperCase('pt-BR'), textX, textY); textY += 25;
   }
-  const name = drawFittedLines(ctx, String(item.product.name || 'Produto').toLocaleUpperCase('pt-BR'), textX, textY, textWidth, 2, {startSize:25, minSize:19, weight:900, lineHeight:.94, color:'#2f075e'});
+  const name = drawFittedLines(ctx, String(item.product.name || 'Produto').toLocaleUpperCase('pt-BR'), textX, textY, textWidth, 2, {startSize:36, minSize:26, weight:900, lineHeight:.94, color:'#fff'});
   textY += name.height + 4;
-  if (item.product.variant) { const lines = drawFittedLines(ctx, `Fragrâncias: ${item.product.variant}`, textX, textY, textWidth, 2, {startSize:16, minSize:13, weight:700, lineHeight:1.02, color:'#35105f'}); textY += lines.height + 2; }
-  if (item.product.content) { const lines = drawFittedLines(ctx, `Embalagem: ${item.product.content}`, textX, textY, textWidth, 1, {startSize:16, minSize:13, weight:700, color:'#35105f'}); textY += lines.height + 2; }
-  if (item.expiresOn) drawFittedLines(ctx, `Vencimento do lote: ${date(item.expiresOn)}`, textX, textY, textWidth, 1, {startSize:15, minSize:12, weight:700, color:'#35105f'});
-  const brushX = x + 14, brushY = y + height - 105, brushWidth = width - 28;
-  if (assets.priceBrush) ctx.drawImage(assets.priceBrush, brushX, brushY, brushWidth, 62);
-  else { ctx.fillStyle = '#fff200'; roundedRect(ctx, brushX, brushY + 5, brushWidth, 52, 24); ctx.fill(); }
+  if (item.product.variant) { const lines = drawFittedLines(ctx, `Fragrâncias: ${item.product.variant}`, textX, textY, textWidth, 2, {startSize:21, minSize:17, weight:700, lineHeight:1.02, color:'#fff'}); textY += lines.height + 2; }
+  if (item.product.content) { const lines = drawFittedLines(ctx, `Embalagem: ${item.product.content}`, textX, textY, textWidth, 1, {startSize:21, minSize:17, weight:700, color:'#fff'}); textY += lines.height + 2; }
+  if (item.expiresOn) drawFittedLines(ctx, `Vencimento do lote: ${date(item.expiresOn)}`, textX, textY, textWidth, 1, {startSize:19, minSize:16, weight:700, color:'#fff'});
+  const brushX = x + 14, brushY = y + height - 125, brushWidth = width - 28;
+  if (assets.priceBrush) ctx.drawImage(assets.priceBrush, brushX, brushY, brushWidth, 105);
+  else { ctx.fillStyle = '#fff200'; roundedRect(ctx, brushX, brushY + 5, brushWidth, 95, 24); ctx.fill(); }
   ctx.fillStyle = '#3b007c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `900 39px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(`${formatPrice(item)} /${item.unit || 'un'}`, x + width / 2, brushY + 32);
-  const bandY = y + height - 44;
-  const band = ctx.createLinearGradient(x, bandY, x + width, bandY); band.addColorStop(0, '#4300a4'); band.addColorStop(1, '#7600df');
-  ctx.fillStyle = band; roundedRect(ctx, x + 14, bandY, width - 28, 32, 13); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.font = `900 17px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText('OFERTA BOM PRA VOCÊ', x + width / 2, bandY + 16);
+  ctx.font = `900 57px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(`${formatPrice(item)} /${item.unit || 'un'}`, x + width / 2, brushY + 55, brushWidth - 35);
 }
 
 function drawPageBackground(ctx, assets, blackFriday) {
-  ctx.fillStyle = '#f8f7fa'; ctx.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+  ctx.fillStyle = assets.theme.accent; ctx.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+  if (assets.flyerBackground) drawCover(ctx, assets.flyerBackground, 0, 0, PAGE_WIDTH, PAGE_HEIGHT);
 }
 
 function drawHeader(ctx, campaign, assets, blackFriday) {
-  if (campaign.themeProfile?.accent) { ctx.fillStyle=campaign.themeProfile.accent; ctx.fillRect(0,0,PAGE_WIDTH,242); }
-  if (assets.background) drawCover(ctx, assets.background, 0, 0, PAGE_WIDTH, 242);
-  ctx.fillStyle = 'rgba(20, 0, 31, .28)'; ctx.fillRect(0, 0, PAGE_WIDTH, 242);
+  if (!assets.flyerBackground) {ctx.fillStyle=assets.theme.accent; ctx.fillRect(0,0,PAGE_WIDTH,242);}
+  if (!assets.flyerBackground && assets.background) drawCover(ctx, assets.background, 0, 0, PAGE_WIDTH, 242);
+  if (!assets.flyerBackground) {ctx.fillStyle = 'rgba(20, 0, 31, .28)'; ctx.fillRect(0, 0, PAGE_WIDTH, 242);}
   if (assets.customArt) drawContained(ctx, assets.customArt, 1010, 12, 210, 210);
-  if (assets.logo) drawContained(ctx, assets.logo, 48, 55, 350, 92);
-  const phase = String(campaign.title || 'Ofertas').replace(/black friday/ig, '').trim() || 'Seleção';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff'; ctx.font = `italic 800 44px "${FONT_FAMILY}", Arial, sans-serif`;
-  ctx.fillText(phase, 735, 18);
-  ctx.fillStyle = '#fff200'; ctx.font = `italic 900 91px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(blackFriday ? 'Black Friday' : campaign.title, 735, 50);
-  ctx.fillStyle = '#6b21df'; roundedRect(ctx, 545, 163, 380, 48, 20); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.font = `900 27px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(formatPeriod(campaign.startDate, campaign.endDate).replace('Válido de ','De '), 735, 172);
+  if (assets.logo) drawContained(ctx, assets.logo, 38, 65, 345, 90);
+  const heading = blackFriday ? 'Black Friday' : (campaign.title || 'Ofertas');
+  drawFittedLines(ctx, heading, 800, 34, 780, 2, {startSize:58, minSize:32, weight:700, lineHeight:1, color:'#fff9e7', align:'center', fontFamily:'Georgia', style:'italic'});
+  ctx.fillStyle = '#f58214'; roundedRect(ctx, 545, 163, 380, 48, 20); ctx.fill();
+  ctx.fillStyle = '#270044'; ctx.font = `900 27px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(formatPeriod(campaign.startDate, campaign.endDate).replace('Válido de ','De '), 735, 172);
   if (blackFriday && assets.tag) { ctx.save(); ctx.translate(1110, 100); ctx.rotate(.10); ctx.drawImage(assets.tag, -70, -78, 140, 154); ctx.restore(); }
 }
 
 function drawFooter(ctx, campaign, assets, pageNumber, pageCount, blackFriday) {
   const footerY = 1600;
-  if (assets.background) drawCover(ctx, assets.background, 0, footerY, PAGE_WIDTH, PAGE_HEIGHT - footerY);
-  ctx.fillStyle = 'rgba(25, 0, 39, .36)'; ctx.fillRect(0, footerY, PAGE_WIDTH, PAGE_HEIGHT - footerY);
+  if (!assets.flyerBackground && assets.background) drawCover(ctx, assets.background, 0, footerY, PAGE_WIDTH, PAGE_HEIGHT - footerY);
+  if (!assets.flyerBackground) {ctx.fillStyle = 'rgba(25, 0, 39, .36)'; ctx.fillRect(0, footerY, PAGE_WIDTH, PAGE_HEIGHT - footerY);}
   if (assets.megaphone) drawContained(ctx, assets.megaphone, 38, footerY + 18, 160, 110);
   ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff'; ctx.font = `italic 800 29px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText('Não guarde o segredo da economia.', 625, footerY + 19);
   ctx.fillStyle = '#fff200'; ctx.font = `italic 900 61px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText('Compartilhe!', 625, footerY + 51);
   ctx.textAlign = 'right'; ctx.fillStyle = '#fff200'; ctx.font = `900 25px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(`${pageNumber}/${pageCount}`, PAGE_WIDTH - 40, footerY + 20);
-  ctx.fillStyle = '#fff'; ctx.font = `700 17px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(campaign.conditions || 'Enquanto durarem os estoques.', PAGE_WIDTH - 40, footerY + 58);
-  ctx.font = `700 15px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(formatPeriod(campaign.startDate, campaign.endDate), PAGE_WIDTH - 40, footerY + 85);
+  drawFittedLines(ctx, campaign.conditions || 'Enquanto durarem os estoques.', PAGE_WIDTH / 2, footerY + 112, PAGE_WIDTH - 80, 1, {startSize:18, minSize:12, weight:700, color:'#fff', align:'center'});
+  ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = `700 15px "${FONT_FAMILY}", Arial, sans-serif`; ctx.fillText(formatPeriod(campaign.startDate, campaign.endDate), PAGE_WIDTH / 2, footerY + 136);
 }
 
-async function canvasToRgb(canvas) {
-  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const rgba = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-  const rgb = new Uint8Array(canvas.width * canvas.height * 3);
-  for (let source = 0, target = 0; source < rgba.length; source += 4) {
-    rgb[target++] = rgba[source]; rgb[target++] = rgba[source + 1]; rgb[target++] = rgba[source + 2];
-  }
-  // Keep the page image uncompressed. Some PDF readers intermittently render
-  // only part of large browser-produced Flate streams, despite valid data.
-  return {bytes:rgb, filter:''};
+async function canvasToJpeg(canvas) {
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .9));
+  if (!blob) throw new Error('Não foi possível gerar uma página do panfleto.');
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
 function joinBytes(chunks) {
@@ -247,32 +232,40 @@ export function buildPdfFromRgbPages(pages) {
 
 export async function createCampaignFlyerPdf(campaign, items = campaign.items || []) {
   if (!items.length) throw new Error('Não há produtos para incluir no panfleto.');
+  const ids = items.map(item => item.product?.id).filter(Boolean);
+  const codes = items.map(item => item.product?.code?.trim()).filter(Boolean);
+  if (items.some(item => !item.product?.id && !item.product?.code?.trim()) || new Set(ids).size !== ids.length || new Set(codes).size !== codes.length) {
+    throw new Error('O panfleto contém produtos repetidos ou sem identificação. Revise a campanha no painel.');
+  }
+  const theme = exportTheme(campaign);
   const blackFriday = campaign.theme_key === 'black-friday'; await loadFlyerFonts();
   const pages = [], pageCount = Math.ceil(items.length / PRODUCTS_PER_PAGE);
   const canvas = document.createElement('canvas'); canvas.width = PAGE_WIDTH; canvas.height = PAGE_HEIGHT;
   const ctx = canvas.getContext('2d', {alpha:false}); if (!ctx) throw new Error('Este navegador não permite gerar o PDF.');
   for (let offset = 0; offset < items.length; offset += PRODUCTS_PER_PAGE) {
     const pageItems = items.slice(offset, offset + PRODUCTS_PER_PAGE);
-    const [logo, background, tag, megaphone, priceBrush, customArt, ...images] = await Promise.all([
-      loadImage(logoUrl), blackFriday ? loadImage(blackFridayBackgroundUrl) : Promise.resolve(null),
+    const [logo, background, flyerBackground, tag, megaphone, priceBrush, customArt, ...images] = await Promise.all([
+      loadImage(logoUrl), loadImage(theme.desktopArt), loadImage(theme.flyerArt),
       blackFriday ? loadImage(blackFridayTagUrl) : Promise.resolve(null), blackFriday ? loadImage(blackFridayMegaphoneUrl) : Promise.resolve(null),
-      loadImage(priceBrushUrl), campaign.themeProfile?.desktopArt?loadImage(campaign.themeProfile.desktopArt):Promise.resolve(null), ...pageItems.map(item => loadImage(item.product.image)),
+      loadImage(priceBrushUrl), Promise.resolve(null), ...pageItems.map(item => loadImage(item.product.image)),
     ]);
-    const assets = {logo, background, tag, megaphone, priceBrush, customArt};
+    if (images.some(image => !image) || (theme.flyerArt && !flyerBackground)) { [logo, background, flyerBackground, tag, megaphone, priceBrush, customArt, ...images].forEach(releaseImage); throw new Error('Uma foto ou a arte A4 do panfleto não está disponível. Revise o tema e os produtos no painel.'); }
+    const assets = {logo, background, flyerBackground, tag, megaphone, priceBrush, customArt, theme};
     try {
+      images.forEach((image, index) => assertProductCutout(image, pageItems[index].product.name));
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
       drawPageBackground(ctx, assets, blackFriday); drawHeader(ctx, campaign, assets, blackFriday);
       pageItems.forEach((item, index) => {
-        const row = Math.floor(index / 3);
-        const itemsInRow = Math.min(3, pageItems.length - row * 3);
-        const column = index % 3 + (3 - itemsInRow) / 2;
-        drawProduct(ctx, item, images[index], assets, 32 + column * 398, 258 + row * 440, 380, 425, blackFriday);
+        const row = Math.floor(index / 2);
+        const itemsInRow = Math.min(2, pageItems.length - row * 2);
+        const column = index % 2 + (2 - itemsInRow) / 2;
+        drawProduct(ctx, item, images[index], assets, 60 + column * 590, 270 + row * 660, 530, 630, blackFriday);
       });
       drawFooter(ctx, campaign, assets, offset / PRODUCTS_PER_PAGE + 1, pageCount, blackFriday);
-      pages.push(await canvasToRgb(canvas));
-    } finally { [...Object.values(assets), ...images].forEach(releaseImage); }
+      pages.push(await canvasToJpeg(canvas));
+    } finally { [logo, background, flyerBackground, tag, megaphone, priceBrush, customArt, ...images].forEach(releaseImage); }
   }
-  return new File([buildPdfFromRgbPages(pages)], `panfleto-${safeFilePart(campaign.title)}.pdf`, {type:'application/pdf'});
+  return new File([buildPdfFromJpegs(pages)], `panfleto-${safeFilePart(campaign.title)}.pdf`, {type:'application/pdf'});
 }
 
 export function downloadFile(file) {

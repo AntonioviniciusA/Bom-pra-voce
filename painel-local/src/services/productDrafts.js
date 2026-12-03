@@ -109,7 +109,7 @@ export async function saveWorkspace(data,onPhase){
    let themeProfile=campaign.themeProfile;
    if(themeProfile){
     themeProfile={...themeProfile};
-    for(const slot of ['desktopArt','mobileArt','storyArt'])if(themeProfile[slot]?.startsWith('data:'))themeProfile[slot]=(await uploadCampaignImage({image:themeProfile[slot]})).image;
+    for(const slot of ['desktopArt','mobileArt','storyArt','flyerArt'])if(themeProfile[slot]?.startsWith('data:'))themeProfile[slot]=(await uploadCampaignImage({image:themeProfile[slot]})).image;
    }
    const remoteDraft={...draftPayload(campaign),items,...(themeProfile?{themeProfile}:{})};
    const result=await productCampaignDraftRequest('save',remoteDraft,campaign.remoteRevision||0);

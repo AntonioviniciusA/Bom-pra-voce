@@ -182,7 +182,7 @@ export async function productCampaignRequest(action, campaign, expectedRevision=
     onProgress?.('Validando a lista final de produtos…',8);
     if(campaign.themeProfile){
       const themeProfile={...campaign.themeProfile};
-      for(const slot of ['desktopArt','mobileArt','storyArt'])if(themeProfile[slot]?.startsWith('data:'))themeProfile[slot]=(await uploadCampaignImage({image:themeProfile[slot]},manualPermit)).image;
+      for(const slot of ['desktopArt','mobileArt','storyArt','flyerArt'])if(themeProfile[slot]?.startsWith('data:'))themeProfile[slot]=(await uploadCampaignImage({image:themeProfile[slot]},manualPermit)).image;
       campaign={...campaign,themeProfile};
     }
     try{campaign={id:campaign.id,...validateProductCampaign(campaign,apiConfig().url)};}

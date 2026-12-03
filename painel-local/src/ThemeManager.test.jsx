@@ -9,6 +9,7 @@ test('editar tema incrementa a revisão sem aplicar na campanha',()=>{
   const theme={id:'theme-12345678',name:'Tema da loja',baseKey:'padrao',accent:'#4800bd',background:'#fffdf7',desktopArt:'',mobileArt:'',storyArt:'',revision:2};
   render(<ThemeManager themes={[theme]} onSave={onSave} onApply={onApply} onDelete={vi.fn()} onAddAsset={vi.fn()}/>);
   fireEvent.click(screen.getByRole('button',{name:'Editar'}));
+  expect(screen.getByText('Fundo do panfleto A4')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Nome'),{target:{value:'Tema revisado'}});
   fireEvent.click(screen.getByRole('button',{name:'Salvar tema'}));
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({id:theme.id,name:'Tema revisado',revision:3}));

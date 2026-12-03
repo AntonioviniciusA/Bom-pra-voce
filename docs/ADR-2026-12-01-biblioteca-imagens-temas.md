@@ -6,7 +6,7 @@ Data: 01/12/2026. Estado: implementação local e sincronização dos rascunhos 
 
 Usar o catálogo existente como fonte dos produtos e um `imageOverride` opcional por item de campanha. O editor compartilhado preserva o arquivo original na biblioteca local, prepara uma imagem otimizada para uso e exige origem, direito de uso e revisão manual antes de aplicar. Atualizar a foto do catálogo exige uma opção separada, desmarcada por padrão. O processamento automático do fundo é limitado à cor conectada à borda e pode ser corrigido com pincel.
 
-Usar perfis de tema com campos permitidos para nome, tema base, cores e artes de PC, mobile e Story. Logo, cards de produto e preços permanecem no template. Uma campanha recebe uma cópia do perfil ao aplicar, para que uma edição posterior na biblioteca não altere silenciosamente o material já preparado. O número de revisão do perfil aumenta ao salvar uma edição.
+Usar perfis de tema com campos permitidos para nome, tema base, cores e artes de PC, mobile, Story e fundo A4 do panfleto. Logo, produtos recortados e preços permanecem no template. Uma campanha recebe uma cópia do perfil ao aplicar, para que uma edição posterior na biblioteca não altere silenciosamente o material já preparado. O número de revisão do perfil aumenta ao salvar uma edição. O contrato visual e operacional está em `docs/PADRAO-ARTES-TEMAS-OFERTAS.md`.
 
 ## Motivo e consequências
 

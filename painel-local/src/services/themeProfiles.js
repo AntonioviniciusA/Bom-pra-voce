@@ -7,12 +7,12 @@ const luminance=value=>[1,3,5].map(index=>parseInt(value.slice(index,index+2),16
 
 export function validateThemeProfile(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Tema inválido.');
-  const allowed=new Set(['id','name','baseKey','accent','background','desktopArt','mobileArt','storyArt','revision']);
+  const allowed=new Set(['id','name','baseKey','accent','background','desktopArt','mobileArt','storyArt','flyerArt','revision']);
   if(Object.keys(input).some(key=>!allowed.has(key)))throw new Error('O arquivo contém áreas fora do template protegido.');
   const name=String(input.name||'').trim();
-  if(!name||name.length>80||!baseKeys.has(input.baseKey)||!color.test(input.accent)||!color.test(input.background)||!['desktopArt','mobileArt','storyArt'].every(key=>image(input[key]||'')))throw new Error('Revise nome, tema base, cores e imagens do tema.');
+  if(!name||name.length>80||!baseKeys.has(input.baseKey)||!color.test(input.accent)||!color.test(input.background)||!['desktopArt','mobileArt','storyArt','flyerArt'].every(key=>image(input[key]||'')))throw new Error('Revise nome, tema base, cores e imagens do tema.');
   if(luminance(input.accent)>.18||luminance(input.background)<.65)throw new Error('Use uma cor de destaque escura e um fundo claro para manter a leitura dos preços e títulos.');
-  return {id:typeof input.id==='string'&&/^[a-zA-Z0-9-]{8,80}$/.test(input.id)?input.id:crypto.randomUUID(),name,baseKey:input.baseKey,accent:input.accent.toLowerCase(),background:input.background.toLowerCase(),desktopArt:input.desktopArt||'',mobileArt:input.mobileArt||'',storyArt:input.storyArt||'',revision:Number.isSafeInteger(input.revision)&&input.revision>0?input.revision:1};
+  return {id:typeof input.id==='string'&&/^[a-zA-Z0-9-]{8,80}$/.test(input.id)?input.id:crypto.randomUUID(),name,baseKey:input.baseKey,accent:input.accent.toLowerCase(),background:input.background.toLowerCase(),desktopArt:input.desktopArt||'',mobileArt:input.mobileArt||'',storyArt:input.storyArt||'',flyerArt:input.flyerArt||'',revision:Number.isSafeInteger(input.revision)&&input.revision>0?input.revision:1};
 }
 
 export function exportThemeProfile(profile){return JSON.stringify({format:'bpv-theme-v1',theme:validateThemeProfile(profile)},null,2);}
