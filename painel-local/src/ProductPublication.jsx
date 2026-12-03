@@ -2,7 +2,18 @@ import {useState} from 'react';
 import {productCampaignRequest} from './services/adminApi';
 import {campaignPublicationPlan,campaignPreview} from '../../bom-pra-voce-novo/src/Components/ProductOffers/model';
 import {panelErrorMessage} from './services/diagnostics';
-import {requireSensitiveAction} from './services/sensitiveAction';
+import {requireSensitiveAction,requirePublicationPermit,revokePublicationPermit} from './services/sensitiveAction';
+
+function publicationFailure(error, progressValue) {
+  const reason=panelErrorMessage('product-publication-publish',error);
+  if(error?.code==='PUBLICATION_MFA_EXPIRED')return {label:'Confirmação MFA expirada.',message:`${reason} Nenhum pedido de publicação foi enviado. Confirme novamente com o autenticador.`};
+  if(error?.code==='INVALID_LOCAL_CAMPAIGN'||error?.code==='INVALID_LOCAL_PAYLOAD')return {label:'Dados da campanha impedem a publicação.',message:`${reason} Corrija os dados indicados e confira a campanha novamente.`};
+  if(error?.status===409)return {label:'Revisão diferente no servidor.',message:`${reason} Use Conferir estado no site antes de tentar novamente.`};
+  if(error?.code==='NETWORK')return {label:'Não foi possível conectar ao servidor.',message:`${reason} O painel não recebeu confirmação; confira o estado no site antes de repetir.`};
+  if(error?.code==='TIMEOUT'||progressValue>=90&&!(error?.status>=400&&error?.status<500))return {label:'Publicação sem confirmação do servidor.',message:`${reason} Confira o estado no site antes de tentar novamente.`};
+  if(error?.status>=400&&error?.status<500)return {label:'Servidor recusou a publicação.',message:`${reason} Corrija o motivo informado e confira o estado no site.`};
+  return {label:'Publicação interrompida antes do envio.',message:`${reason} Confira o estado no site antes de tentar novamente.`};
+}
 
 export default function ProductPublication({campaign,catalog,beforePublish,disabled=false,showIssues=true}) {
   const [remote,setRemote]=useState(null),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[confirming,setConfirming]=useState(false),[progress,setProgress]=useState(null);
@@ -14,7 +25,8 @@ export default function ProductPublication({campaign,catalog,beforePublish,disab
   async function publish(){
     if(plan.blockingIssues.length||remote===null)return;
     setConfirming(false);
-    if(!await requireSensitiveAction('publicar a campanha no site'))return;
+    const permit=await requirePublicationPermit(campaign.id);
+    if(!permit)return;
     setBusy(true);setMessage('');setProgress({value:0,label:'Iniciando publicação…',status:'running'});
     let progressValue=0;
     try{
@@ -22,17 +34,16 @@ export default function ProductPublication({campaign,catalog,beforePublish,disab
       await new Promise(resolve=>requestAnimationFrame(resolve));
       progressValue=5;setProgress({value:progressValue,label:'Salvando o rascunho local…',status:'running'});
       await beforePublish();
-      const result=await productCampaignRequest('publish',snapshot,current?.revision||0,(label,value)=>{setMessage(label);if(Number.isFinite(value)){progressValue=value;setProgress({value,label,status:value===100?'complete':'running'});}},current?.snapshot);
+      const result=await productCampaignRequest('publish',snapshot,current?.revision||0,(label,value)=>{setMessage(label);if(Number.isFinite(value)){progressValue=value;setProgress({value,label,status:value===100?'complete':'running'});}},current?.snapshot,permit);
       setRemote(rows=>[...rows.filter(c=>c.id!==result.id),{...result,title:snapshot.title}]);
       setMessage(result.unchanged?'A campanha já está atualizada. Nenhum dado foi reenviado.':'Campanha publicada. A exibição respeita o período informado; alterações posteriores exigem nova publicação.');
       setProgress({value:100,label:result.unchanged?'Comparação concluída: nada para enviar.':'Campanha publicada e confirmada pelo site.',status:'complete'});
     }catch(e){
-      const rejected=e.status>=400&&e.status<500&&e.status!==408;
-      const uncertain=progressValue>=90&&!rejected;
+      const failure=publicationFailure(e,progressValue);
       setRemote(null);
-      setProgress({value:progressValue,label:rejected?'Envio recusado pelo site.':uncertain?'O pedido saiu do painel, mas não foi confirmado.':'O pedido não chegou a ser enviado.',status:'error'});
-      setMessage(`${panelErrorMessage('product-publication-publish',e)} ${uncertain?'Confira o estado no site antes de tentar novamente.':'Corrija a mensagem acima e confira o estado no site antes de tentar novamente.'}`);
-    }finally{setBusy(false);}
+      setProgress({value:progressValue,label:failure.label,status:'error'});
+      setMessage(failure.message);
+    }finally{revokePublicationPermit(permit);setBusy(false);}
   }
   async function withdraw(row){if(!await requireSensitiveAction('retirar a campanha do site'))return;setBusy(true);try{const result=await productCampaignRequest('withdraw',row,row.revision);setRemote(rows=>rows.map(c=>c.id===row.id?{...c,...result}:c));setMessage('Campanha retirada da vitrine.');}catch(e){setRemote(null);setMessage(panelErrorMessage('product-publication-withdraw',e));}finally{setBusy(false);}}
   return <section className="admin-form" aria-label="Publicação da vitrine"><h3>Publicação no site</h3><p>Serão publicados somente os produtos completos. Os demais continuam no rascunho para você concluir depois.</p>

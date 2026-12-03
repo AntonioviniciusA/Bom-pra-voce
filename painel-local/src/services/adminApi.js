@@ -5,6 +5,7 @@ import {logPanelError} from './diagnostics';
 import {validateProductCampaign} from '../../../supabase/functions/_shared/productCampaign.ts';
 import {authStorage,setRememberDevice} from './authStorage';
 import {developmentWriteAllowed,isServerWrite} from './developmentWrites';
+import {publicationPermitValid} from './sensitiveAction';
 
 export {setRememberDevice};
 
@@ -104,8 +105,16 @@ export async function authorizeAssistant(code) {
 }
 
 async function request(path, options = {}) {
-  const {onSending,quietUnsupported=false,...fetchOptions}=options;
-  if (isServerWrite(path,fetchOptions) && !developmentWriteAllowed()) throw new AdminApiError('SEND_NOT_AUTHORIZED','Envios ao servidor bloqueados neste modo. Autorize com o código do autenticador.');
+  const {onSending,quietUnsupported=false,manualPermit,...fetchOptions}=options;
+  let publicationWrite=false;
+  if(manualPermit && path==='/functions/v1/product-showcase'){
+    if(fetchOptions.body instanceof Blob) publicationWrite=fetchOptions.body.type.startsWith('image/') && publicationPermitValid(manualPermit);
+    else try{const body=JSON.parse(fetchOptions.body);publicationWrite=body.action==='publish' && publicationPermitValid(manualPermit,body.campaign_id);}catch{}
+  }
+  if (isServerWrite(path,fetchOptions) && !developmentWriteAllowed() && !publicationWrite)
+    throw manualPermit
+      ? new AdminApiError('PUBLICATION_MFA_EXPIRED','A confirmação por MFA para publicar expirou. Confirme a publicação novamente.')
+      : new AdminApiError('SEND_NOT_AUTHORIZED','Envios automáticos ao servidor bloqueados neste modo.');
   const config = apiConfig();
   if (!config.ready) throw new AdminApiError("UNAVAILABLE", "Configure a conexão do Supabase para usar o painel.");
   const { data, error } = await supabase().auth.getSession();
@@ -154,10 +163,10 @@ export async function productCampaignDraftRequest(action,draft,expectedRevision=
   const body=action==='list'?{action:'draft_list'}:action==='delete'?{action:'draft_delete',campaign_id:draft.id,expected_revision:expectedRevision}:{action:'draft_save',campaign_id:draft.id,expected_revision:expectedRevision,draft};
   return requestJson('/functions/v1/product-showcase',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),quietUnsupported:true});
 }
-export async function uploadCampaignImage(image){
+export async function uploadCampaignImage(image,manualPermit){
   const prepared=await prepareCampaignImages({items:[{product:{...image,name:'Imagem da campanha'}}]},async payload=>{
     const binary=payload instanceof Blob;
-    return requestJson('/functions/v1/product-showcase',{method:'POST',headers:{'Content-Type':binary?payload.type:'application/json'},body:binary?payload:JSON.stringify(payload)});
+    return requestJson('/functions/v1/product-showcase',{method:'POST',headers:{'Content-Type':binary?payload.type:'application/json'},body:binary?payload:JSON.stringify(payload),manualPermit});
   });
   const product=prepared.items[0].product;
   return {image:product.image,imageSmall:product.imageSmall};
@@ -168,19 +177,19 @@ const publicCampaignSnapshot=snapshot=>{
 };
 export const samePublishedCampaign=(left,right)=>Boolean(left&&right)&&JSON.stringify(publicCampaignSnapshot(left))===JSON.stringify(publicCampaignSnapshot(right));
 
-export async function productCampaignRequest(action, campaign, expectedRevision=0, onProgress, remoteSnapshot) {
+export async function productCampaignRequest(action, campaign, expectedRevision=0, onProgress, remoteSnapshot, manualPermit) {
   if(action==='publish'){
     onProgress?.('Validando a lista final de produtos…',8);
     if(campaign.themeProfile){
       const themeProfile={...campaign.themeProfile};
-      for(const slot of ['desktopArt','mobileArt','storyArt'])if(themeProfile[slot]?.startsWith('data:'))themeProfile[slot]=(await uploadCampaignImage({image:themeProfile[slot]})).image;
+      for(const slot of ['desktopArt','mobileArt','storyArt'])if(themeProfile[slot]?.startsWith('data:'))themeProfile[slot]=(await uploadCampaignImage({image:themeProfile[slot]},manualPermit)).image;
       campaign={...campaign,themeProfile};
     }
     try{campaign={id:campaign.id,...validateProductCampaign(campaign,apiConfig().url)};}
     catch(cause){const problem=new AdminApiError('INVALID_LOCAL_CAMPAIGN',cause?.message||'A lista final contém dados incompatíveis com a publicação.');problem.cause=cause;throw problem;}
     campaign=await prepareCampaignImages(campaign,async payload=>{
     const binary=payload instanceof Blob;
-    return requestJson('/functions/v1/product-showcase',{method:'POST',headers:{'Content-Type':binary?payload.type:'application/json'},body:binary?payload:JSON.stringify(payload)});
+    return requestJson('/functions/v1/product-showcase',{method:'POST',headers:{'Content-Type':binary?payload.type:'application/json'},body:binary?payload:JSON.stringify(payload),manualPermit});
     },onProgress);
     if(samePublishedCampaign(campaign,remoteSnapshot)){
       onProgress?.('Nenhuma alteração pública para enviar.',100);
@@ -191,7 +200,7 @@ export async function productCampaignRequest(action, campaign, expectedRevision=
   let body;
   try{body=JSON.stringify({action,campaign_id:campaign?.id,expected_revision:expectedRevision,campaign});}
   catch(cause){const problem=new AdminApiError('INVALID_LOCAL_PAYLOAD','O painel não conseguiu preparar os dados da campanha. Feche e abra o painel antes de tentar novamente.');problem.cause=cause;throw problem;}
-  const result=await requestJson('/functions/v1/product-showcase',{method:'POST',headers:{'Content-Type':'application/json'},body,onSending:action==='publish'?()=>onProgress?.('Pedido enviado. Aguardando confirmação do site…',90):undefined});
+  const result=await requestJson('/functions/v1/product-showcase',{method:'POST',headers:{'Content-Type':'application/json'},body,manualPermit:action==='publish'?manualPermit:undefined,onSending:action==='publish'?()=>onProgress?.('Pedido enviado. Aguardando confirmação do site…',90):undefined});
   if(action==='publish'){
     if(result?.id!==campaign.id || result?.state!=='published' || !Number.isSafeInteger(result?.revision) || result.revision<=expectedRevision)
       throw new AdminApiError('INVALID_PUBLICATION_RESPONSE','O serviço respondeu, mas não confirmou a revisão da campanha. Confira o estado no site antes de tentar novamente.');

@@ -33,6 +33,12 @@ export default function ProductCampaigns({initialWorkspace}={}){
     return next;
    }catch(error){
     const message=panelErrorMessage('product-drafts-save',error);
+    if(Number.isSafeInteger(error.localRevision)){
+     const next={...workspaceRef.current,revision:error.localRevision};
+     workspaceRef.current=next;
+     persistedRef.current=comparable({...snapshot,revision:error.localRevision});
+     if(mountedRef.current)setWorkspace(next);
+    }
     if(mountedRef.current){setSaveState(state=>({...state,status:'error',error:message}));setNotice(message)}
     throw error;
    }

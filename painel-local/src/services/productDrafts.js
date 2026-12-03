@@ -1,6 +1,7 @@
 import {optimizeProductImage} from './productImages';
 import {logPanelError} from './diagnostics';
 import {productCatalogRequest,productCampaignDraftRequest,uploadCampaignImage} from './adminApi';
+import {developmentWriteAllowed} from './developmentWrites';
 const DB='bpv-product-offers-local-v1';
 let draftUnsupportedUntil=0;
 const unsupportedDraftApi=error=>error?.status===400&&['INVALID_REQUEST','INVALID_ACTION'].includes(error?.remoteCode);
@@ -69,8 +70,24 @@ export async function loadWorkspace(){
   return {...local,campaigns};
  }
 }
-export async function saveWorkspace(data){
+async function writeLocalWorkspace(data,expectedRevision,nextRevision){
+ const db=await open();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('workspace','readwrite'),store=tx.objectStore('workspace');
+  const req=store.get('data');let next,error;
+  req.onsuccess=()=>{
+   if((req.result?.revision||0)!==expectedRevision){error=new Error('Este rascunho foi alterado em outra janela. Recarregue antes de salvar.');tx.abort();return;}
+   next={...data,revision:nextRevision};store.put(next,'data');
+  };
+  tx.oncomplete=()=>{db.close();resolve(next);};
+  tx.onabort=tx.onerror=()=>{db.close();reject(error||new Error('Não foi possível salvar. Verifique o espaço disponível.'));};
+ });
+}
+export async function saveWorkspace(data,onPhase){
  const base=await localWorkspace();
+ const local=await writeLocalWorkspace(data,data.revision,data.revision+1);
+ onPhase?.('saved-local',local.revision);
+ try{
  for(const campaign of data.campaigns){
   if(campaign.pendingDelete){
    if(!campaign.remoteRevision){campaign.deleteConfirmed=true;continue;}
@@ -81,6 +98,7 @@ export async function saveWorkspace(data){
   if(campaign.remoteHash===draftHash(campaign))continue;
   if(Date.now()<draftUnsupportedUntil){campaign.syncError=unsupportedDraftMessage;continue;}
   try{
+   if(developmentWriteAllowed())onPhase?.('syncing');
    const items=[];
    for(const item of campaign.items){
     if(item.imageOverride?.image?.startsWith('data:')){
@@ -105,14 +123,17 @@ export async function saveWorkspace(data){
  const catalog=[];
  for(const product of data.catalog){
   if((product.remoteRevision||0)<(product.revision||0)){
-   try{const saved=await saveRemoteProduct(product,base.catalog.find(item=>item.id===product.id));Object.assign(product,saved,{revision:product.revision});}
+   try{if(developmentWriteAllowed())onPhase?.('syncing');const saved=await saveRemoteProduct(product,base.catalog.find(item=>item.id===product.id));Object.assign(product,saved,{revision:product.revision});}
    catch(error){if(error?.code!=='SEND_NOT_AUTHORIZED')throw error;product.syncError='Produto salvo somente neste computador. Autorize envios para sincronizar.';}
    catalog.push(product);
   }else catalog.push(product);
  }
  const synchronized={...data,catalog,campaigns:data.campaigns.filter(campaign=>!campaign.deleteConfirmed)};
- const db=await open();
- return new Promise((resolve,reject)=>{const tx=db.transaction('workspace','readwrite'),store=tx.objectStore('workspace');const req=store.get('data');let next,error;req.onsuccess=()=>{if((req.result?.revision||0)!==data.revision){error=new Error('Este rascunho foi alterado em outra janela. Recarregue antes de salvar.');tx.abort();return;}next={...synchronized,revision:data.revision+1};store.put(next,'data');};tx.oncomplete=()=>{db.close();resolve(next);};tx.onabort=tx.onerror=()=>{db.close();reject(error||new Error('Não foi possível salvar. Verifique o espaço disponível.'));};});
+ return writeLocalWorkspace(synchronized,local.revision,local.revision);
+ }catch(error){
+  error.localRevision=local.revision;
+  throw error;
+ }
 }
 export async function readProductImage(file){
  try {

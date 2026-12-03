@@ -4,10 +4,19 @@ import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import ProductPublication from './ProductPublication';
 import {productCampaignRequest} from './services/adminApi';
 vi.mock('./services/adminApi',()=>({productCampaignRequest:vi.fn()}));
-vi.mock('./services/sensitiveAction',()=>({requireSensitiveAction:vi.fn(async()=>true)}));
+vi.mock('./services/sensitiveAction',()=>({requireSensitiveAction:vi.fn(async()=>true),requirePublicationPermit:vi.fn(async()=>({})),revokePublicationPermit:vi.fn()}));
 afterEach(()=>{cleanup();vi.resetAllMocks();});
 const product={id:'p',revision:1,name:'Maçã',code:'001',identifierType:'plu',noGtinReason:'Venda por peso',category:'hortifruti',image:'photo',imageSource:'Própria',imageAuthorized:true,imageApproved:true};
 const campaign={id:'c',title:'Semana',startDate:'2090-01-01',endDate:'2090-01-02',conditions:'Enquanto durarem os estoques',items:[{id:'i',productId:'p',priceCents:599,unit:'kg',expiresOn:'2090-02-01'}]};
+test('manual publication uses its own MFA confirmation',async()=>{
+ productCampaignRequest.mockResolvedValueOnce([]).mockResolvedValueOnce({id:'c',revision:1,state:'published'});
+ render(<ProductPublication campaign={campaign} catalog={[product]} beforePublish={vi.fn(async()=>{})}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Conferir estado no site'}));
+ await screen.findByText('Estado de publicação conferido.');
+ fireEvent.click(screen.getByRole('button',{name:'Publicar campanha no site'}));
+ fireEvent.click(screen.getByRole('button',{name:'Confirmar lançamento'}));
+ await waitFor(()=>expect(productCampaignRequest).toHaveBeenCalledWith('publish',expect.any(Object),0,expect.any(Function),undefined,expect.any(Object)));
+});
 test('requires checking remote revision and saving before publishing a snapshot',async()=>{
  const save=vi.fn(async()=>{});productCampaignRequest.mockResolvedValueOnce([{id:'c',revision:4,state:'published',title:'Semana'}]).mockResolvedValueOnce({id:'c',revision:5,state:'published'});
  render(<ProductPublication campaign={campaign} catalog={[product]} beforePublish={save}/>);
@@ -16,7 +25,7 @@ test('requires checking remote revision and saving before publishing a snapshot'
  fireEvent.click(await screen.findByRole('button',{name:'Publicar nova revisão'}));
  expect(screen.getByRole('dialog',{name:'Confirmar lançamento no site?'})).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:'Confirmar lançamento'}));
- await waitFor(()=>expect(productCampaignRequest).toHaveBeenCalledWith('publish',expect.objectContaining({items:[expect.objectContaining({product:expect.objectContaining(product)})]}),4,expect.any(Function),undefined));
+ await waitFor(()=>expect(productCampaignRequest).toHaveBeenCalledWith('publish',expect.objectContaining({items:[expect.objectContaining({product:expect.objectContaining(product)})]}),4,expect.any(Function),undefined,expect.any(Object)));
  expect(save).toHaveBeenCalledOnce();expect(await screen.findByText(/Campanha publicada\./)).toBeTruthy();expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100');
 });
 test('a failed local save never publishes remotely',async()=>{
@@ -43,7 +52,7 @@ test('publishes ready products and keeps incomplete products out of the snapshot
  fireEvent.click(screen.getByRole('button',{name:'Conferir estado no site'}));await screen.findByText('Estado de publicação conferido.');
  fireEvent.click(screen.getByRole('button',{name:'Publicar campanha no site'}));
  fireEvent.click(screen.getByRole('button',{name:'Confirmar lançamento'}));
- await waitFor(()=>expect(productCampaignRequest).toHaveBeenLastCalledWith('publish',expect.objectContaining({items:[expect.objectContaining({id:'i'})]}),0,expect.any(Function),undefined));
+ await waitFor(()=>expect(productCampaignRequest).toHaveBeenLastCalledWith('publish',expect.objectContaining({items:[expect.objectContaining({id:'i'})]}),0,expect.any(Function),undefined,expect.any(Object)));
  expect(productCampaignRequest.mock.calls[1][1].items).toHaveLength(1);
 });
 
@@ -55,7 +64,8 @@ test('reports a server rejection at 90 percent and enables checking again',async
  fireEvent.click(screen.getByRole('button',{name:'Conferir estado no site'}));
  fireEvent.click(await screen.findByRole('button',{name:'Publicar nova revisão'}));
  fireEvent.click(screen.getByRole('button',{name:'Confirmar lançamento'}));
- expect(await screen.findByText('Envio recusado pelo site.')).toBeTruthy();
+ expect(await screen.findByText('Servidor recusou a publicação.')).toBeTruthy();
+ expect(screen.getByText(/Revise os textos/)).toBeTruthy();
  expect(screen.getByRole('button',{name:'Conferir estado no site'}).disabled).toBe(false);
  expect(screen.getByRole('button',{name:'Publicar campanha no site'}).disabled).toBe(true);
  expect(screen.queryByText(/Campanha publicada\./)).toBeNull();
