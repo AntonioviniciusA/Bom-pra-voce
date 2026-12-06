@@ -21,6 +21,28 @@ async function main() {
   });
   const body = await response.json();
   if (!response.ok) throw new Error(body.message || `Falha HTTP ${response.status}`);
+  if (command.action === "read-product-image") {
+    if (!body.ok || typeof body.image !== "string") throw new Error(body.code || "Imagem do produto indisponível.");
+    const destination = path.resolve(process.argv[3] || path.join("output", `${body.code || body.id}-original`));
+    let mime, bytes;
+    const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+=*)$/.exec(body.image);
+    if (match) { mime = match[1]; bytes = Buffer.from(match[2], "base64"); }
+    else {
+      const url = new URL(body.image);
+      if (url.protocol !== "https:" || url.hostname !== "jcyffbjsvwkmzgvilxha.supabase.co" || !url.pathname.startsWith("/storage/v1/object/public/")) throw new Error("Origem da imagem não autorizada para exportação.");
+      const imageResponse = await fetch(url);
+      if (!imageResponse.ok) throw new Error(`Imagem indisponível: HTTP ${imageResponse.status}`);
+      mime = imageResponse.headers.get("content-type")?.split(";")[0];
+      bytes = Buffer.from(await imageResponse.arrayBuffer());
+    }
+    const extension = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" }[mime];
+    if (!extension || !bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error("Formato ou tamanho de imagem não suportado.");
+    const outputPath = destination.endsWith(extension) ? destination : destination + extension;
+    await fs.mkdir(path.dirname(outputPath), { recursive: true });
+    await fs.writeFile(outputPath, bytes);
+    process.stdout.write(`${JSON.stringify({ ok: true, id: body.id, code: body.code, name: body.name, path: outputPath })}\n`);
+    return;
+  }
   if (command.action === "capture-screen" || command.action === "capture-viewport") {
     if (!body.ok || body.mime !== "image/png" || !body.base64) throw new Error(body.code || "Não foi possível capturar a janela.");
     const destination = path.resolve(process.argv[3] || path.join("output", "inspecao-painel.png"));

@@ -1275,7 +1275,7 @@ function groupedIssues(campaign, catalog) {
   }
   return [...groups.values()].filter((group) => group.items.length);
 }
-function Review({ campaign, catalog, onBack, persist, onFix }) {
+function Review({ campaign, catalog, onBack, onStep, persist, onFix }) {
   const issues = campaignIssues(campaign, catalog),
     groups = groupedIssues(campaign, catalog),
     [openGroup, setOpenGroup] = useState(groups[0]?.key || "");
@@ -1295,6 +1295,12 @@ function Review({ campaign, catalog, onBack, persist, onFix }) {
           </div>
         </div>
       </header>
+      <nav className="offer-editor-nav offer-wizard-nav" aria-label="Etapas da campanha">
+        <button type="button" onClick={() => onStep("period")}><span>1</span> Período</button>
+        <button type="button" onClick={() => onStep("theme")}><span>2</span> Tema visual</button>
+        <button type="button" onClick={() => onStep("products")}><span>3</span> Produtos</button>
+        <button type="button" aria-current="step"><span>4</span> Conferência</button>
+      </nav>
       <section className="offer-launch-map" aria-labelledby="offer-launch-map-title">
         <h2 id="offer-launch-map-title">Caminho para lançar a campanha</h2>
         <ol>
@@ -1377,6 +1383,8 @@ function Review({ campaign, catalog, onBack, persist, onFix }) {
 function PhotoReview({ products, onBack, onApprove }) {
   const [index, setIndex] = useState(0), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const product = products[index];
+  const isLastImage = index === products.length - 1;
+  const allImagesApproved = products.length > 0 && products.every(item => item.imageApproved);
   if (!product) return <div className="offer-page"><button className="offer-back" onClick={onBack}><ArrowLeft /> Voltar</button><div className="offer-success"><CheckCircle2 /> Não há imagens pendentes nesta seleção.</div></div>;
   async function approve() {
     setBusy(true);setMessage("");
@@ -1388,7 +1396,7 @@ function PhotoReview({ products, onBack, onApprove }) {
     <button className="offer-back" onClick={onBack}><ArrowLeft /> Voltar</button>
     <header className="offer-page-head"><div><h1>Conferir imagem</h1><p>Produto {index + 1} de {products.length} · autorização válida por até 10 minutos</p></div></header>
     {message && <div className={product.imageApproved ? "offer-success" : "offer-error"} role="status">{message}</div>}
-    <nav className="photo-review-navigation" aria-label="Navegação entre imagens"><button className="offer-secondary" disabled={index === 0 || busy} onClick={() => { setIndex(index - 1);setMessage(""); }}>Imagem anterior</button><span aria-live="polite">Imagem {index + 1} de {products.length}</span><button className="offer-primary" disabled={index === products.length - 1 || !product.imageApproved || busy} onClick={() => { setIndex(index + 1);setMessage(""); }}>Próxima imagem <ArrowRight /></button></nav>
+    <nav className="photo-review-navigation" aria-label="Navegação entre imagens"><button className="offer-secondary" disabled={index === 0 || busy} onClick={() => { setIndex(index - 1);setMessage(""); }}>Imagem anterior</button><span aria-live="polite">Imagem {index + 1} de {products.length}</span><button className="offer-primary" disabled={busy || (isLastImage ? !allImagesApproved : !product.imageApproved)} onClick={() => { if (isLastImage) onBack(); else { setIndex(index + 1);setMessage(""); } }}>{isLastImage ? "Finalizar e salvar" : "Próxima imagem"} {isLastImage ? <CheckCircle2 /> : <ArrowRight />}</button></nav>
     <section className="photo-review-card">
       <div className="photo-review-image"><img src={product.image} alt={`Foto de ${product.name}`} /></div>
       <div className="photo-review-data"><span className={product.imageApproved ? "offer-badge" : "campaign-photo-status"}>{product.imageApproved ? "Conferida" : "Pendente"}</span><h2>{productDescription(product)}</h2><dl><div><dt>Marca</dt><dd>{product.brand || "Não informada"}</dd></div><div><dt>Código interno</dt><dd>{product.code}</dd></div><div><dt>GTINs</dt><dd>{productBarcodes(product).join(" / ") || "Sem GTIN"}</dd></div><div><dt>Origem</dt><dd>{product.imageSource || "Não informada"}</dd></div></dl>
@@ -1725,6 +1733,7 @@ export default function OfferCampaignPanel() {
           campaign={campaign}
           catalog={workspace.catalog}
           onBack={() => { setWizardStep("products");setPage("campaign"); }}
+          onStep={(step) => { setWizardStep(step);setPage("campaign"); }}
           persist={persist}
           onFix={fixIssue}
         />

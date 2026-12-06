@@ -103,12 +103,102 @@ function assistantScript(command) {
         imageAuthorized: Boolean(field("Tenho autorização de uso")?.checked),
       } : null,
     };
+    if (command.action === "audit-product-images" || command.action === "read-product-image") {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open("bpv-product-offers-local-v1", 1);
+        request.onerror = () => reject(new Error("Não foi possível ler o catálogo local."));
+        request.onsuccess = () => {
+          const db = request.result;
+          const transaction = db.transaction("workspace", "readonly");
+          const read = transaction.objectStore("workspace").get("data");
+          read.onerror = () => reject(new Error("Não foi possível ler os produtos."));
+          read.onsuccess = () => {
+            const products = read.result?.catalog || [];
+            if (command.action === "read-product-image") {
+              const product = products.find(item => item.id === command.id);
+              resolve(product ? { ok: true, id: product.id, code: product.code, name: product.name,
+                image: product.image || "", imageSmall: product.imageSmall || "" } : { ok: false, code: "PRODUCT_NOT_FOUND" });
+              return;
+            }
+            resolve({ ok: true, products: products.map(product => ({
+              id: product.id, code: product.code, name: product.name,
+              imageType: String(product.image || "").split(";")[0].slice(0, 40),
+              imageRevision: product.imageRevision || "", imageApproved: product.imageApproved === true,
+            })) });
+          };
+          transaction.oncomplete = () => db.close();
+        };
+      });
+    }
     if (["navigate-campaigns", "navigate-calendar", "navigate-products"].includes(command.action)) {
       const labels = { "navigate-campaigns": "Campanhas", "navigate-calendar": "Calendário", "navigate-products": "Produtos" };
       const target = [...document.querySelectorAll('.offer-local-nav button')].find((node) => text(node) === labels[command.action]);
       if (!target) throw new Error("Seção de navegação não encontrada.");
       target.click();
       return { ok: true, draftPreserved: true };
+    }
+    if (command.action === "open-product") {
+      const search = document.querySelector('.offer-search input');
+      if (!search) return { ok: false, code: "PRODUCT_CATALOG_NOT_OPEN" };
+      setValue(search, command.code);
+      return new Promise(resolve => {
+        const startedAt = Date.now();
+        const check = () => {
+          const rows = [...document.querySelectorAll('.offer-catalog-list article')];
+          const matches = rows.filter(row => [...row.querySelectorAll('div')].some(node => node.firstChild?.nodeType === Node.TEXT_NODE && node.firstChild.textContent.trim() === command.code));
+          if (matches.length === 1) {
+            const edit = [...matches[0].querySelectorAll('button')].find(node => text(node) === "Editar");
+            if (edit) { edit.click(); return resolve({ ok: true, code: command.code }); }
+          }
+          if (Date.now() - startedAt > 3000) return resolve({ ok: false, code: "PRODUCT_NOT_VISIBLE" });
+          setTimeout(check, 50);
+        };
+        setTimeout(check, 0);
+      });
+    }
+    if (command.action === "open-photo-review") {
+      const search = document.querySelector('.offer-search input');
+      if (!search) return { ok: false, code: "PRODUCT_CATALOG_NOT_OPEN" };
+      setValue(search, command.code);
+      return new Promise(resolve => {
+        const startedAt = Date.now();
+        const check = () => {
+          const rows = [...document.querySelectorAll('.offer-catalog-list article')];
+          const matches = rows.filter(row => [...row.querySelectorAll('div')].some(node => node.firstChild?.nodeType === Node.TEXT_NODE && node.firstChild.textContent.trim() === command.code));
+          if (matches.length === 1) {
+            const review = [...matches[0].querySelectorAll('button')].find(node => text(node) === "Conferir imagem");
+            if (review) { review.click(); return resolve({ ok: true, code: command.code, securityConfirmationRequired: true }); }
+          }
+          if (Date.now() - startedAt > 3000) return resolve({ ok: false, code: "PHOTO_REVIEW_NOT_VISIBLE" });
+          setTimeout(check, 50);
+        };
+        setTimeout(check, 0);
+      });
+    }
+    if (command.action === "approve-photo") {
+      const review = document.querySelector('.offer-photo-review');
+      const code = [...(review?.querySelectorAll('dt') || [])].find(node => text(node) === "Código interno")?.nextElementSibling;
+      if (!review || text(code) !== command.code) return { ok: false, code: "PHOTO_CODE_MISMATCH" };
+      const approve = [...review.querySelectorAll('button')].find(node => text(node) === "Aprovar esta imagem");
+      if (!approve || approve.disabled) return { ok: false, code: "PHOTO_APPROVAL_UNAVAILABLE" };
+      approve.click();
+      return new Promise(resolve => {
+        const startedAt = Date.now();
+        const check = () => {
+          if (text(review.querySelector('.offer-badge')) === "Conferida") return resolve({ ok: true, approved: true, code: command.code });
+          const error = text(review.querySelector('.offer-error'));
+          if (error) return resolve({ ok: false, code: "PHOTO_APPROVAL_FAILED", message: error });
+          if (Date.now() - startedAt > 30000) return resolve({ ok: false, code: "PHOTO_APPROVAL_TIMEOUT" });
+          setTimeout(check, 100);
+        };
+        setTimeout(check, 0);
+      });
+    }
+    if (command.action === "next-photo") {
+      const next = [...document.querySelectorAll('.offer-photo-review .photo-review-navigation button')].find(node => text(node).startsWith("Próxima imagem"));
+      if (!next || next.disabled) return { ok: false, code: "NEXT_PHOTO_UNAVAILABLE" };
+      next.click();
+      return { ok: true };
     }
     if (command.action === "open-campaign") {
       const cards = [...document.querySelectorAll('.offer-campaign-card, .calendar-list article')];
@@ -391,10 +481,12 @@ function createAssistantController({ app, ipcMain, window }) {
         base64: fs.readFileSync(filePath).toString("base64"),
       };
     }
-    if (!["status", "navigate-campaigns", "navigate-calendar", "navigate-products", "open-campaign", "open-campaign-catalog", "set-campaign-end-date", "fill-campaign-list", "include-campaign-list", "campaign-item-search", "set-campaign-item", "close-theme-library", "open-theme-library", "open-theme-editor", "open-image-editor", "close-image-editor", "navigate-campaign-section", "scroll-content", "campaign-list-page", "calendar-month", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product"].includes(command.action)) {
+    if (!["status", "audit-product-images", "read-product-image", "open-product", "open-photo-review", "approve-photo", "next-photo", "navigate-campaigns", "navigate-calendar", "navigate-products", "open-campaign", "open-campaign-catalog", "set-campaign-end-date", "fill-campaign-list", "include-campaign-list", "campaign-item-search", "set-campaign-item", "close-theme-library", "open-theme-library", "open-theme-editor", "open-image-editor", "close-image-editor", "navigate-campaign-section", "scroll-content", "campaign-list-page", "calendar-month", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product"].includes(command.action)) {
       return { ok: false, code: "ACTION_NOT_ALLOWED" };
     }
     if (command.action === "open-campaign" && (typeof command.title !== "string" || !command.title.trim() || command.title.length > 120)) return { ok: false, code: "INVALID_CAMPAIGN_TITLE" };
+    if (command.action === "read-product-image" && (typeof command.id !== "string" || !/^[0-9a-f-]{36}$/i.test(command.id))) return { ok: false, code: "INVALID_PRODUCT_ID" };
+    if (["open-product", "open-photo-review", "approve-photo"].includes(command.action) && (typeof command.code !== "string" || !/^[0-9]{1,14}$/.test(command.code))) return { ok: false, code: "INVALID_PRODUCT_CODE" };
     if (command.action === 'set-campaign-end-date' && (typeof command.date !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(command.date))) return { ok: false, code: 'INVALID_CAMPAIGN_DATE' };
     if (command.action === "fill-campaign-list" && (!Array.isArray(command.codes) || command.codes.length < 1 || command.codes.length > 100 || command.codes.some((code) => typeof code !== 'string' || !/^[0-9]{1,14}$/.test(code)))) return { ok: false, code: 'INVALID_CAMPAIGN_LIST' };
     if (['campaign-item-search', 'set-campaign-item'].includes(command.action) && (typeof command.code !== 'string' || !/^[0-9]{1,14}$/.test(command.code))) return { ok: false, code: 'INVALID_PRODUCT_CODE' };
@@ -429,7 +521,7 @@ function createAssistantController({ app, ipcMain, window }) {
       server.listen(0, "127.0.0.1", resolve);
     });
     const port = server.address().port;
-    const descriptor = { version: 5, port, token, expiresAt, allowedActions: ["status", "navigate-campaigns", "navigate-calendar", "navigate-products", "open-campaign", "open-campaign-catalog", "set-campaign-end-date", "fill-campaign-list", "include-campaign-list", "campaign-item-search", "set-campaign-item", "navigate-campaign-section", "open-theme-library", "close-theme-library", "open-theme-editor", "open-image-editor", "close-image-editor", "scroll-content", "campaign-list-page", "calendar-month", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product", "capture-screen", "capture-viewport"] };
+    const descriptor = { version: 5, port, token, expiresAt, allowedActions: ["status", "audit-product-images", "read-product-image", "open-product", "open-photo-review", "approve-photo", "next-photo", "navigate-campaigns", "navigate-calendar", "navigate-products", "open-campaign", "open-campaign-catalog", "set-campaign-end-date", "fill-campaign-list", "include-campaign-list", "campaign-item-search", "set-campaign-item", "navigate-campaign-section", "open-theme-library", "close-theme-library", "open-theme-editor", "open-image-editor", "close-image-editor", "scroll-content", "campaign-list-page", "calendar-month", "cancel-product", "open-new-product", "fill-product", "set-image-authorization", "attach-image", "save-product", "capture-screen", "capture-viewport"] };
     fs.writeFileSync(descriptorPath, JSON.stringify(descriptor), { encoding: "utf8", mode: 0o600 });
     window.webContents.send("bpv-assistant-state", { active: true, expiresAt });
     setTimeout(() => { if (session?.expiresAt === expiresAt) stop("expired"); }, SESSION_MS + 1000).unref();

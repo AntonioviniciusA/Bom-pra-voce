@@ -92,6 +92,25 @@ node painel-local/scripts/assistant-client.mjs '{"action":"status"}'
 
 Categorias aceitas: `hortifruti`, `acougue`, `mercearia`, `bebidas`, `limpeza`, `higiene`, `padaria`, `frios` e `utilidades`.
 
+## Auditoria e substituição de fotos existentes
+
+Com o modo assistido autorizado, `audit-product-images` lista código, nome, revisão e estado de aprovação dos produtos locais. `read-product-image` exporta uma foto original para conferência sem alterar o cadastro. O cliente aceita apenas imagens públicas do armazenamento de produtos configurado ou imagens locais em data URL.
+
+```powershell
+node painel-local/scripts/assistant-client.mjs '{"action":"audit-product-images"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"read-product-image","id":"UUID_DO_PRODUTO"}' 'D:\GitHub\Bom-pra-voce\output\foto-original'
+node painel-local/scripts/assistant-client.mjs '{"action":"navigate-products"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"open-product","code":"CODIGO_EXATO"}'
+```
+
+No formulário aberto, use `attach-image` com o PNG revisado, restaure a origem e a autorização previamente confirmadas, confira `status` e use `save-product`. Trocar a foto deixa `imageApproved` falso. Para iniciar a revisão, use `open-photo-review` no catálogo; o operador informa o código de segurança na janela do painel. Após abrir a revisão, confira a imagem exibida e seu código antes de cada `approve-photo`, depois avance com `next-photo`. A aprovação e o salvamento locais não publicam uma campanha. A sincronização dos produtos com o servidor exige **Autorizar envios** separadamente.
+
+```powershell
+node painel-local/scripts/assistant-client.mjs '{"action":"open-photo-review","code":"CODIGO_EXATO"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"approve-photo","code":"CODIGO_EXATO"}'
+node painel-local/scripts/assistant-client.mjs '{"action":"next-photo"}'
+```
+
 ## Critérios de confirmação
 
 Antes de preencher:

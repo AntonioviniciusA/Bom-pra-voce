@@ -47,6 +47,35 @@ test("opens only a uniquely named visible campaign", () => {
   assert.equal(dom.window.eval(assistantScript({action:'open-campaign',title:'Ano Novo 2027'})).code,'CAMPAIGN_NOT_VISIBLE');
 });
 
+test("opens an existing product by exact code", async () => {
+  const dom = new JSDOM('<label class="offer-search"><input></label><div class="offer-catalog-list"><article><div>Produto</div><div>123<small>123</small></div><button>Editar</button></article></div>', { runScripts: "outside-only" });
+  let opened = false;
+  dom.window.document.querySelector('button').addEventListener('click', () => { opened = true; });
+  const result = await dom.window.eval(assistantScript({ action: 'open-product', code: '123' }));
+  assert.equal(result.ok, true);
+  assert.equal(opened, true);
+  assert.equal(dom.window.document.querySelector('input').value, '123');
+});
+
+test("opens photo review by exact product code", async () => {
+  const dom = new JSDOM('<label class="offer-search"><input></label><div class="offer-catalog-list"><article><div>Produto</div><div>123<small>123</small></div><button>Conferir imagem</button></article></div>', { runScripts: "outside-only" });
+  let opened = false;
+  dom.window.document.querySelector('button').addEventListener('click', () => { opened = true; });
+  const result = await dom.window.eval(assistantScript({ action: 'open-photo-review', code: '123' }));
+  assert.equal(result.ok, true);
+  assert.equal(result.securityConfirmationRequired, true);
+  assert.equal(opened, true);
+});
+
+test("approves only the photo whose code is displayed", async () => {
+  const dom = new JSDOM('<div class="offer-photo-review"><dl><dt>Código interno</dt><dd>123</dd></dl><button>Aprovar esta imagem</button><span class="offer-badge"></span></div>', { runScripts: "outside-only" });
+  const button = dom.window.document.querySelector('button');
+  button.addEventListener('click', () => { dom.window.document.querySelector('.offer-badge').textContent = 'Conferida'; });
+  assert.equal(dom.window.eval(assistantScript({ action: 'approve-photo', code: '456' })).code, 'PHOTO_CODE_MISMATCH');
+  const result = await dom.window.eval(assistantScript({ action: 'approve-photo', code: '123' }));
+  assert.equal(result.approved, true);
+});
+
 test("fills campaign list and includes only entries reported ready", () => {
   const dom = new JSDOM('<details class="offer-list-import"><textarea></textarea><div class="offer-list-results"><span><strong>123</strong><small>Pronto</small></span></div><button>Incluir 1 produto da lista</button></details>', { runScripts: "outside-only" });
   let included = false;

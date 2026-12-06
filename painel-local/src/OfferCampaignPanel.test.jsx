@@ -62,6 +62,10 @@ test('shows the launch process in review and keeps save feedback in a toast',asy
   fireEvent.click(screen.getAllByRole('button',{name:'Conferir campanha'})[0]);
   expect(screen.getByRole('heading',{name:'Caminho para lançar a campanha'})).toBeTruthy();
   expect(screen.getByText('Enviar o rascunho após autorizar envios')).toBeTruthy();
+  const steps=screen.getByRole('navigation',{name:'Etapas da campanha'});
+  expect(within(steps).getByRole('button',{name:'4 Conferência'}).getAttribute('aria-current')).toBe('step');
+  fireEvent.click(within(steps).getByRole('button',{name:'2 Tema visual'}));
+  expect(screen.getByRole('heading',{name:'Tema visual'})).toBeTruthy();
   expect(screen.queryByText('Etapa 4 de 4 · Conferência')).toBeNull();
 });
 
@@ -341,6 +345,13 @@ test('reviews one image and persists its approval immediately',async()=>{
   fireEvent.click(screen.getByRole('button',{name:/Próxima imagem/}));
   expect(screen.getByRole('heading',{name:/Segundo produto/})).toBeTruthy();
   expect(screen.getByText(/Produto 2 de 2/)).toBeTruthy();
+  expect(screen.getByRole('button',{name:/Finalizar e salvar/}).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button',{name:'Aprovar esta imagem'}));
+  await waitFor(()=>expect(drafts.saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({catalog:expect.arrayContaining([expect.objectContaining({id:'pending-2',imageApproved:true})])}), expect.any(Function)));
+  expect(screen.getByRole('button',{name:/Finalizar e salvar/}).disabled).toBe(false);
+  fireEvent.click(screen.getByRole('button',{name:/Finalizar e salvar/}));
+  expect(screen.queryByRole('heading',{name:'Conferir imagem'})).toBeNull();
+  expect(screen.getByRole('button',{name:'Produtos'})).toBeTruthy();
 });
 
 test('paginates the product catalogue eight at a time',async()=>{
