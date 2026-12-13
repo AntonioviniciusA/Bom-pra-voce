@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Hand, Pause, Play, Share2, X } from 'lucide-react';
 import {createProductStory} from './story';
+import ProductPhoto from './ProductPhoto';
 import ShareDownloadMenu from './ShareDownloadMenu';
 import { productCategories } from './model';
 import blackFridayBackground from '../../images/offer-themes/black-friday/explosao-neon-roxa-dourada.png';
@@ -268,9 +269,9 @@ export default function OfferStories({campaign, items, onVisualReady}) {
       <article ref={card} className="offer-story-card" onPointerDown={startHold} onPointerUp={() => finishHold()} onPointerCancel={() => finishHold()}>
         <div className="offer-story-card__brand"><img src={originalLogo} alt="Bom pra você Supermercado" /></div>
         <div className="offer-story-card__campaign">
-          {isBlackFriday ? <><span>{campaign.title?.replace(' Black Friday','') || 'Seleção'}</span><strong>Black Friday</strong>{campaignPeriod && <small>{campaignPeriod}</small>}</> : campaign.title}
+          {isBlackFriday ? <><span>{campaign.title?.replace(' Black Friday','') || 'Seleção'}</span><strong>Black Friday</strong>{campaignPeriod && <small>{campaignPeriod}</small>}</> : <><strong>{campaign.title}</strong>{campaignPeriod && <small>{campaignPeriod}</small>}</>}
         </div>
-        <div className="offer-story-card__photo">{activeItem.product.image ? <img src={activeItem.product.imageSmall||activeItem.product.image} srcSet={activeItem.product.imageSmall?`${activeItem.product.imageSmall} 480w, ${activeItem.product.image} 1200w`:undefined} sizes="100vw" alt={activeItem.product.name} decoding="async" /> : <span>Imagem em preparação</span>}</div>
+        <div className="offer-story-card__photo">{activeItem.product.image ? <ProductPhoto key={activeItem.product.id || activeItem.id} product={activeItem.product} cutout sizes="(max-width: 480px) 90vw, 560px" loading="eager"/> : <span>Imagem em preparação</span>}</div>
         <div className="offer-story-card__copy">
           <div className="offer-story-card__details">
             {activeItem.product.brand && <span>{activeItem.product.brand}</span>}

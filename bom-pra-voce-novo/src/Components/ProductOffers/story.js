@@ -1,3 +1,4 @@
+import {productCutout} from './productCutout';
 import logoUrl from '../../images/Logo.png';
 import neonBackgroundUrl from '../../images/offer-themes/black-friday/explosao-neon-roxa-dourada.png';
 import christmasFrameUrl from '../../images/offer-themes/natal/moldura-natalina-original.png';
@@ -16,7 +17,7 @@ export function text(ctx,value,x,y,width,height,size=48){
       if(ctx.measureText(candidate).width>width&&lines[last])lines.push(word);else lines[last]=candidate;
     }
     if(lines.length*size*1.2>height||lines.some(line=>ctx.measureText(line).width>width))continue;
-    ctx.textBaseline='top';for(let i=0;i<lines.length;i++)ctx.fillText(lines[i],x,y+i*size*1.2);return;
+    ctx.textAlign='left';ctx.textBaseline='top';for(let i=0;i<lines.length;i++)ctx.fillText(lines[i],x,y+i*size*1.2);return;
   }
   throw new Error('Texto muito longo para a imagem. Revise a descrição e as condições.');
 }
@@ -27,6 +28,7 @@ export async function createProductStory(campaign,item){
   await loadOfferFonts();
   const [photo,logo,background,priceBrush]=await Promise.all([load(item.product.image),load(logoUrl),blackFriday?load(neonBackgroundUrl):christmas?load(christmasFrameUrl):null,blackFriday||christmas?load(priceBrushUrl):null]);
   try{
+    const displayPhoto=productCutout(photo,1200)||photo;
     if(christmas){
       ctx.drawImage(background,0,0,1080,1920);
       ctx.fillStyle='#fff200';ctx.fillRect(290,115,500,120);contain(ctx,logo,310,125,460,100);
@@ -35,11 +37,12 @@ export async function createProductStory(campaign,item){
       const day=value=>value?.split('-').reverse().join('/');
       ctx.font="900 34px 'Offer Condensed', Arial, sans-serif";
       ctx.fillText(`DE ${day(campaign.startDate)} A ${day(campaign.endDate)}`,540,375,820);
-      ctx.fillStyle='rgba(255,255,255,.96)';ctx.beginPath();ctx.roundRect(108,455,864,1050,35);ctx.fill();
-      contain(ctx,photo,155,490,770,600);
-      ctx.fillStyle='#230052';text(ctx,item.product.name.toLocaleUpperCase('pt-BR'),165,1100,750,135,56);
+      ctx.save();ctx.shadowColor='#19001caa';ctx.shadowBlur=24;ctx.shadowOffsetY=12;
+      contain(ctx,displayPhoto,145,455,790,610);ctx.restore();
+      ctx.fillStyle='#270033d9';ctx.beginPath();ctx.roundRect(100,1080,880,490,32);ctx.fill();
+      ctx.fillStyle='#fff';text(ctx,item.product.name.toLocaleUpperCase('pt-BR'),145,1110,790,135,56);
       const detail=[item.product.variant,item.product.content].filter(Boolean).join(' · ');
-      if(detail)text(ctx,detail,165,1230,750,65,28);
+      if(detail)text(ctx,detail,145,1250,790,55,30);
       ctx.drawImage(priceBrush,155,1310,770,145);
       ctx.fillStyle='#230052';ctx.font="900 80px 'Offer Condensed', Arial, sans-serif";ctx.textAlign='center';
       ctx.fillText(`${(item.priceCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})} / ${item.unit}`,540,1335,690);
@@ -56,7 +59,7 @@ export async function createProductStory(campaign,item){
       ctx.fillStyle='#fff200';ctx.fillRect(250,55,580,132);contain(ctx,logo,275,75,530,92);
       centered(ctx,'SELEÇÃO',220,70);centered(ctx,'BLACK',286,154);centered(ctx,'FRIDAY',430,154,'#fff200');
       centered(ctx,(campaign.title||'OFERTAS').toLocaleUpperCase('pt-BR').replace(/BLACK FRIDAY/g,'').trim()||'OFERTAS',595,46);
-      ctx.save();ctx.shadowColor='#000a';ctx.shadowBlur=28;ctx.shadowOffsetY=16;contain(ctx,photo,95,660,890,575);ctx.restore();
+      ctx.save();ctx.shadowColor='#000a';ctx.shadowBlur=28;ctx.shadowOffsetY=16;contain(ctx,displayPhoto,95,660,890,575);ctx.restore();
       ctx.fillStyle='#fff';text(ctx,item.product.name.toLocaleUpperCase('pt-BR'),110,1245,860,125,48);
       const detail=[item.product.variant,item.product.content].filter(Boolean).join(' · ').toLocaleUpperCase('pt-BR');if(detail)text(ctx,detail,110,1370,860,58,29);
       ctx.drawImage(priceBrush,110,1440,860,225);centered(ctx,'PREÇO',1470,42,'#230064');
