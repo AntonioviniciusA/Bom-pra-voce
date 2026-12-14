@@ -23,7 +23,7 @@
 @media(max-width:700px){.product-offer__brand{font-size:13px}.product-offer__body>p.product-offer__variants,.product-offer__body>p.product-offer__content{font-size:14px}.product-offer__body>p.product-offer__expiry{font-size:12px}}
 .offer-stories{display:none}
 .offer-stories-loading{display:none}
-@media(max-width:700px){
+@media(max-width:767px){
   .product-offers--public .product-offers__search,
   .product-offers--public .product-offers__categories,
   .product-offers--public .product-offers__count,
@@ -54,7 +54,7 @@
   .offer-stories-loading__rail>span:after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,#ffffff70,transparent);animation:offers-loading-shimmer 1.5s ease-in-out infinite}
 }
 .offer-story-viewer{position:fixed;z-index:10000;inset:0;display:none;place-items:center;background:rgba(10,3,17,.96);color:#fff;font-family:Arial,sans-serif}
-@media(max-width:700px){.offer-story-viewer{display:grid}}
+@media(max-width:767px){.offer-story-viewer{display:grid}}
 body.offer-story-open{overflow:hidden}
 .offer-story-viewer__progress{position:absolute;z-index:6;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:4px;height:4px}
 .offer-story-viewer__progress>span{flex:1;overflow:hidden;border-radius:4px;background:#ffffff45}
@@ -104,7 +104,7 @@ body.offer-story-open{overflow:hidden}
 .offer-story-viewer__paused{position:absolute;z-index:5;top:82px;left:50%;transform:translateX(-50%);padding:7px 13px;border-radius:999px;background:#000b;color:#fff;font-size:13px;font-weight:800}
 @media(prefers-reduced-motion:reduce){.offer-story-viewer__progress .is-current i{animation-duration:1ms}}
 
-@media(max-width:700px){
+@media(max-width:767px){
   .offer-stories--black-friday{background:#170025;border-color:#5b00b5}
   .offer-stories--black-friday .offer-stories__heading{background:#fff200;color:#190024}
   .offer-stories--black-friday .offer-stories__heading>svg{background:#190024;color:#fff200}
@@ -132,7 +132,7 @@ body.offer-story-open{overflow:hidden}
   .offer-story-card__footer strong{color:#fff200;font-size:28px;font-style:italic}
 }
 
-@media(max-width:700px){
+@media(max-width:767px){
   .product-offers--public[data-theme="black-friday"] .product-offers__heading{background:#160019 url('../../images/offer-themes/black-friday/explosao-neon-roxa-dourada.png') center/cover no-repeat}
   .offer-stories--black-friday{background:#160019 url('../../images/offer-themes/black-friday/explosao-neon-roxa-dourada.png') center/cover no-repeat;padding-bottom:24px}
   .offer-stories--black-friday .offer-stories__heading{background:transparent;color:#fff;padding:22px 18px 14px}
