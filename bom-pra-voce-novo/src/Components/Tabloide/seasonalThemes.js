@@ -21,7 +21,7 @@ import wide_outubro_rosa from "../../images/offer-themes/outubro-rosa/vitrine-de
 import tall_outubro_rosa from "../../images/offer-themes/outubro-rosa/vitrine-celular-fundo.webp";
 import wide_black_friday from "../../images/offer-themes/black-friday/vitrine-desktop-fundo.webp";
 import tall_black_friday from "../../images/offer-themes/black-friday/fundo-secao-ofertas-mobile.png";
-import wide_ano_novo from "../../images/offer-themes/ano-novo/vitrine-desktop-fundo.webp";
+import wide_ano_novo from "../../images/offer-themes/ano-novo/virada.webp";
 import wide_aniversario_loja from "../../images/offer-themes/aniversario-loja/vitrine-desktop-fundo.webp";
 import tall_aniversario_loja from "../../images/offer-themes/aniversario-loja/vitrine-celular-fundo.webp";
 import womenLandscape from '../../images/offer-themes/dia-da-mulher/marco-paisagem.png';
