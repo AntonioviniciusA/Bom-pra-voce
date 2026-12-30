@@ -1,13 +1,17 @@
+import {useCampaignFrame} from './campaignFrame';
+import {lotExpiry} from './lotExpiry';
+import {mobileFrame} from './mobileFrame';
+import ProductPhoto from './ProductPhoto';
+import {exportTheme} from './exportTheme';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Hand, Pause, Play, Share2, X } from 'lucide-react';
 import {createProductStory} from './story';
-import ProductPhoto from './ProductPhoto';
 import ShareDownloadMenu from './ShareDownloadMenu';
 import { productCategories } from './model';
 import blackFridayBackground from '../../images/offer-themes/black-friday/explosao-neon-roxa-dourada.png';
 import blackFridayTag from '../../images/offer-themes/black-friday/black-friday-etiqueta-desconto-3d.png';
-import originalLogo from '../../images/logo_bom_pra_voce_vetorizada.svg';
+import originalLogo from '../../images/Logo.png';
 import produceCover from '../../images/offer-categories/stories-hortifruti.webp';
 import meatCover from '../../images/offer-categories/stories-acougue-carnes.webp';
 import groceryCover from '../../images/offer-categories/stories-mercearia.webp';
@@ -61,7 +65,7 @@ function GuidedTour({onFinish}) {
   </div>;
 }
 
-export default function OfferStories({campaign, items, onVisualReady}) {
+export default function OfferStories({campaign, items, onVisualReady, previewDocument}) {
   const categories = useMemo(() => {
     const known = productCategories.map(category => ({
       ...category,
@@ -88,9 +92,20 @@ export default function OfferStories({campaign, items, onVisualReady}) {
   const press = useRef(null);
   const activeCategory = categories.find(category => category.key === activeCategoryKey) || null;
   const activeItem = activeCategory?.items[activeIndex] || null;
+  // Keep adjacent photos mounted so navigation reuses decoded images and cutouts.
+  const nextCategory = categories[(categories.indexOf(activeCategory) + 1) % categories.length];
+  const photoWindow = activeItem ? [...new Set([
+    activeItem,
+    activeCategory.items[activeIndex + 1] || nextCategory?.items[0],
+    activeCategory.items[activeIndex - 1],
+  ])] : [];
   const isBlackFriday = campaign.theme_key === 'black-friday';
+  const theme = exportTheme(campaign);
+  const surface=useCampaignFrame(activeItem && theme.frame,true,campaign.theme_key);
+  const storyBackground = theme.storyArt || (!isBlackFriday && theme.storyBackground);
+  const sameMonth = campaign.startDate?.slice(0,7) === campaign.endDate?.slice(0,7);
   const campaignPeriod = campaign.startDate && campaign.endDate
-    ? 'De ' + campaign.startDate.slice(8) + ' a ' + campaign.endDate.split('-').reverse().join('/')
+    ? 'De ' + (sameMonth ? campaign.startDate.slice(8) : campaign.startDate.split('-').reverse().join('/')) + ' a ' + campaign.endDate.split('-').reverse().join('/')
     : '';
 
   function clearStoryTimer() {
@@ -197,10 +212,10 @@ export default function OfferStories({campaign, items, onVisualReady}) {
         togglePlayback();
       }
     };
-    document.body.classList.add('offer-story-open');
+    (previewDocument?.body||document.body).classList.add('offer-story-open');
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.classList.remove('offer-story-open');
+      (previewDocument?.body||document.body).classList.remove('offer-story-open');
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [activeCategoryKey, activeIndex, isPaused, showGuidedTour]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -255,7 +270,7 @@ export default function OfferStories({campaign, items, onVisualReady}) {
       </div>
     </div>
 
-    {activeItem && createPortal(<div className={'offer-story-viewer' + (isBlackFriday ? ' offer-story-viewer--black-friday' : campaign.theme_key==='natal' ? ' offer-story-viewer--natal' : '')} style={isBlackFriday ? {'--story-background': 'url(' + blackFridayBackground + ')'} : undefined} role="dialog" aria-modal="true" aria-label={'Oferta de ' + activeItem.product.name + ' em ' + activeCategory.label}>
+    {activeItem && createPortal(<div className={'offer-story-viewer' + (isBlackFriday ? ' offer-story-viewer--black-friday' : mobileFrame(campaign)==='natal' ? ' offer-story-viewer--natal' : '')} style={isBlackFriday ? {'--story-background': 'url(' + blackFridayBackground + ')'} : undefined} role="dialog" aria-modal="true" aria-label={'Oferta de ' + activeItem.product.name + ' em ' + activeCategory.label}>
       <div className="offer-story-viewer__progress" role="progressbar" aria-label={(activeIndex + 1) + ' de ' + activeCategory.items.length + ': ' + activeItem.product.name} aria-valuemin="1" aria-valuemax={activeCategory.items.length} aria-valuenow={activeIndex + 1}>
         {activeCategory.items.map((item, index) => <span className={index < activeIndex ? 'is-complete' : index === activeIndex ? 'is-current' : ''} key={item.id}><i key={index === activeIndex ? progressRun : undefined} style={index === activeIndex ? {'--story-progress-start': progressStart, '--story-progress-duration': remaining.current + 'ms', animationPlayState: isPaused ? 'paused' : 'running'} : undefined}/></span>)}
       </div>
@@ -266,12 +281,27 @@ export default function OfferStories({campaign, items, onVisualReady}) {
         triggerClassName="offer-story-viewer__share" triggerLabel="Compartilhar ou baixar esta oferta"
         triggerContent={<Share2 aria-hidden="true"/>}/>
       <button className="offer-story-viewer__previous" type="button" onPointerDown={startHold} onPointerUp={() => finishHold(-1)} onPointerCancel={() => finishHold()} onClick={event => {if (event.detail === 0) move(-1);}} aria-label="Oferta anterior"><ChevronLeft /></button>
-      <article ref={card} className="offer-story-card" onPointerDown={startHold} onPointerUp={() => finishHold()} onPointerCancel={() => finishHold()}>
+      <article ref={card} className="offer-story-card" data-theme={campaign.theme_key} data-light-frame={theme.lightFrame?'true':undefined} data-has-frame={theme.frame?"true":undefined} data-custom-theme={campaign.themeProfile?'true':undefined} style={{
+        '--story-profile-accent': campaign.themeProfile?.accent,
+        ...(theme.frame ? {
+          backgroundImage: `url("${surface || theme.frame}")`,
+          backgroundPosition:'var(--frame-position, center)',backgroundRepeat:'no-repeat',backgroundSize:'cover',
+        } : storyBackground ? {backgroundImage: `url("${storyBackground}")`, backgroundPosition: 'center', backgroundSize: 'cover'} : {}),
+      }} onPointerDown={startHold} onPointerUp={() => finishHold()} onPointerCancel={() => finishHold()}>
         <div className="offer-story-card__brand"><img src={originalLogo} alt="Bom pra você Supermercado" /></div>
         <div className="offer-story-card__campaign">
-          {isBlackFriday ? <><span>{campaign.title?.replace(' Black Friday','') || 'Seleção'}</span><strong>Black Friday</strong>{campaignPeriod && <small>{campaignPeriod}</small>}</> : <><strong>{campaign.title}</strong>{campaignPeriod && <small>{campaignPeriod}</small>}</>}
+          {isBlackFriday ? <><span>{campaign.title?.replace(' Black Friday','') || 'Seleção'}</span><strong>Black Friday</strong>{campaignPeriod && <small>{campaignPeriod}</small>}</> : <><strong>{campaign.title}</strong>{campaignPeriod&&<small className="offer-story-card__period">{campaignPeriod}</small>}</>}
         </div>
-        <div className="offer-story-card__photo">{activeItem.product.image ? <ProductPhoto key={activeItem.product.id || activeItem.id} product={activeItem.product} cutout sizes="(max-width: 480px) 90vw, 560px" loading="eager"/> : <span>Imagem em preparação</span>}</div>
+        <div className="offer-story-card__photo">
+          {photoWindow.map(item => item?.product.image && (
+            <div key={JSON.stringify([item.id, item.product.image, item.product.imageSmall])}
+              style={{display: item === activeItem ? 'contents' : 'none'}}>
+              <ProductPhoto product={item.product} cutout sizes="(max-width: 480px) 90vw, 560px" loading="eager"/>
+            </div>
+          ))}
+          {!activeItem.product.image && <span>Imagem em preparação</span>}
+        </div>
+
         <div className="offer-story-card__copy">
           <div className="offer-story-card__details">
             {activeItem.product.brand && <span>{activeItem.product.brand}</span>}
@@ -279,12 +309,13 @@ export default function OfferStories({campaign, items, onVisualReady}) {
             {activeItem.product.content && <p>{activeItem.product.content}</p>}
           </div>
           <strong className="offer-story-card__price">{(activeItem.priceCents / 100).toLocaleString('pt-BR', {style:'currency', currency:'BRL'})}<small>/{activeItem.unit}</small></strong>
+          {!activeItem.noExpiry && <div className="offer-lot-expiry">{lotExpiry(activeItem)}</div>}
         </div>
         {isBlackFriday && <footer className="offer-story-card__footer"><span>Não guarde o segredo da economia.</span><strong>Compartilhe!</strong></footer>}
       </article>
       <button className="offer-story-viewer__next" type="button" onPointerDown={startHold} onPointerUp={() => finishHold(1)} onPointerCancel={() => finishHold()} onClick={event => {if (event.detail === 0) move(1);}} aria-label="Próxima oferta"><ChevronRight /></button>
       {showGuidedTour && <GuidedTour onFinish={finishGuidedTour}/>}
       {isPaused && !showGuidedTour && <span className="offer-story-viewer__paused" role="status" aria-label="Story pausado">Story pausado</span>}
-    </div>, document.body)}
+    </div>, previewDocument?.body||document.body)}
   </>;
 }

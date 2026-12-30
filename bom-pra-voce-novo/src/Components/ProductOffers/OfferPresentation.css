@@ -1,3 +1,4 @@
+@media (max-width: 767px) {
 /* Product-first presentation: the seasonal background remains visible around
    photos. This file loads after the existing theme and control styles. */
 .offer-story-viewer { display: grid; }
@@ -185,4 +186,80 @@
   .offer-story-card__copy { align-self: center; }
   .offer-story-card h3 { font-size: 21px; }
   .offer-story-card__price { font-size: 40px; }
+}
+
+}
+
+/* Grow the photo into the remaining viewport space. Long copy may extend
+   the section so prices and controls are never clipped. */
+@media (max-width: 767px) {
+  .product-offers--public[data-mobile-stories] .product-offers__inner {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .product-offers--public[data-mobile-stories] .product-offers__mobile-feature {
+    flex: 1 0 auto;
+    padding-block: clamp(4px, 1dvh, 14px) max(1.6dvh, env(safe-area-inset-bottom));
+  }
+  .product-offers--public[data-mobile-stories] .product-offers__mobile-feature .product-offer__photo {
+    flex: 1 0 108px;
+    min-height: 108px;
+    height: 0;
+    position: relative;
+  }
+  .product-offers--public[data-mobile-stories] .product-offer__photo img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .product-offers--public[data-mobile-stories] .product-offer__body { flex: 0 0 auto; }
+}
+@media (max-width: 767px) and (max-height: 740px) {
+  .product-offers--public[data-mobile-stories] .product-offers__heading {
+    padding-block: 8px 4px;
+    gap: 3px;
+    min-height: 0;
+  }
+  .product-offers--public[data-mobile-stories] .product-offers__logo { width: min(45%, 24dvh); }
+  .product-offers--public[data-mobile-stories] .offer-stories { padding-block: 0; }
+  .product-offers--public[data-mobile-stories] .offer-stories__rail { padding-block: 5px; }
+  .product-offers--public[data-mobile-stories] .offer-stories__ring {
+    width: clamp(44px, 9dvh, 66px);
+    height: clamp(44px, 9dvh, 66px);
+  }
+  .product-offers--public[data-mobile-stories] .product-offer__body { padding-block: 2px 7px; }
+  .product-offers--public[data-mobile-stories] .product-offer h3 { font-size: clamp(19px, 3.6dvh, 23px); margin-block: 0; }
+  .product-offers--public[data-mobile-stories] .product-offer__price { height: 55px; margin-top: 2px; }
+  .product-offers--public[data-mobile-stories] .product-offer__price strong { font-size: 43px; }
+  .product-offers--public[data-mobile-stories] .product-offers__open-stories { min-height: 44px; margin-top: 3px; font-size: clamp(16px, 5vw, 19px); padding-inline: 8px; }
+}
+@media (max-width: 767px) and (max-height: 620px) {
+  .product-offers--public[data-mobile-stories] .product-offers__mobile-feature .share-download {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto auto;
+    z-index: 2;
+    width: auto;
+  }
+  .product-offers--public[data-mobile-stories] .product-offers__mobile-feature .product-offer__share {
+    width: 44px;
+    justify-content: center;
+  }
+  .product-offers--public[data-mobile-stories] .product-offer__share span { display: none; }
+  .product-offers--public[data-mobile-stories] .product-offer__photo { margin-inline: 56px; }
+  .product-offers--public[data-mobile-stories] .product-offers__heading {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .product-offers--public[data-mobile-stories] .product-offers__logo { width: 30%; }
+  .product-offers--public[data-mobile-stories] .product-offers__headline { width: auto; padding: 0; }
+  .product-offers--public[data-mobile-stories] .product-offers__headline p { font-size: 15px; padding: 4px 10px; }
+  .product-offers--public[data-mobile-stories] .product-offers__mobile-feature .product-offer__price { margin-top: 0; }
 }

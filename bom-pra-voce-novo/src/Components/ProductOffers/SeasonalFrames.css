@@ -13,9 +13,9 @@
 .product-offers:is([data-theme="black-friday"],[data-theme="natal"]) .product-offers__headline p{position:relative;isolation:isolate;display:table;color:white;padding:6px 20px;font-size:24px}
 .product-offers:is([data-theme="black-friday"],[data-theme="natal"]) .product-offers__headline p:before{content:"";position:absolute;inset:0;z-index:-1;background:url('../../images/offer-themes/compartilhados/data-pincel-rosa-v2.webp') center/100% 100% no-repeat;filter:hue-rotate(290deg)}
 .product-offers[data-theme="natal"] .product-offers__headline p:before{filter:hue-rotate(35deg)}
-.product-offers[data-theme="ano-novo"] .product-offers__headline h2{font-size:56px;text-align:center;text-shadow:none}
+.product-offers[data-theme="ano-novo"] .product-offers__headline h2{font-size:56px;text-align:center;color:#fff8dd;line-height:1.05;text-shadow:1px 2px 3px #230078;margin:0 0 10px}
 .season-title-ribbon{display:block;background:url('../../images/offer-themes/compartilhados/faixa-branca-v2.webp') center/100% 100% no-repeat;padding:12px 25px 16px;color:#230078}
-.product-offers[data-theme="ano-novo"] .product-offers__headline h2 em{display:block;color:#fff000;margin-top:-8px}
+.product-offers[data-theme="ano-novo"] .product-offers__headline h2 em{display:block;color:#fff000;margin-top:0}
 .product-offers[data-theme="ano-novo"] .product-offers__headline p{display:table;margin:0 auto;padding:6px 20px;color:#230078;font-size:24px;background:url('../../images/offer-themes/compartilhados/preco-pincel-v2.webp') center/100% 100% no-repeat}
 @media(max-width:1100px) and (min-width:701px){.product-offers:is([data-theme="black-friday"],[data-theme="natal"],[data-theme="ano-novo"]) .product-offers__headline h2{font-size:40px}}
 @media(max-width:700px){.product-offers:is([data-theme="black-friday"],[data-theme="natal"],[data-theme="ano-novo"]) .product-offers__headline h2{font-size:38px}.product-offers:is([data-theme="black-friday"],[data-theme="natal"],[data-theme="ano-novo"]) .product-offers__headline p{font-size:21px;margin:auto}.product-offers:is([data-theme="black-friday"],[data-theme="natal"],[data-theme="ano-novo"]) .product-offers__footer{min-height:80px}.season-title-ribbon{padding:10px 20px 14px}}

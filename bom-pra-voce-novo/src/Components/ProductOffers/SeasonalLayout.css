@@ -1,0 +1,157 @@
+/* Shared composition for seasonal campaigns. */
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner {
+  background-size:cover; background-position:center; background-color:#35051a;
+  --floating-action:#1c1037;
+  --ink:#270939;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__heading {
+  display:flex; flex-direction:row-reverse;justify-content:space-between;
+  padding:18px 6% 12px 27%;gap:16px;align-items:center;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__headline {
+  text-align:left; width:auto;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__headline h2 {
+  font:700 clamp(36px,4.2vw,84px)/1.04 Georgia,serif;letter-spacing:-.04em;
+  text-shadow:0 2px 8px #330019;margin:0;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__headline p {
+  color:#ffda84;background:transparent;padding:0;margin:4px 0 0;
+  font:700 clamp(18px,1.7vw,26px)/1.15 'Offer Condensed',sans-serif;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__logo {width:clamp(180px,22vw,340px)}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner :is(.product-offers__toolbar,.product-offers__footer) {background:transparent}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__grid {padding:8px 4% 12px;gap:2vw}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__body {
+  text-align:left; align-items:stretch; gap:3px; padding:0; width:100%;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__body .product-offer__brand {
+  font:700 17px/1.12 Arial,sans-serif;color:#ffdc85;text-shadow:0 1px 2px #180d29;letter-spacing:.01em;text-align:left;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer h3 {
+  font:700 clamp(20px,1.72vw,30px)/1.1 Arial,sans-serif;letter-spacing:-.025em;
+  text-align:left;display:block;width:100%;max-width:none;margin:0;min-height:0;overflow:visible;overflow-wrap:anywhere;text-wrap:pretty;text-transform:none;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__body > p.product-offer__content {
+  color:#f2eefb;font:600 15px/1.25 Arial,sans-serif;text-align:left;margin:0 0 4px;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__price {
+  background:#ffea26;align-items:center;gap:6px; width:100%;border-radius:10px;margin:4px 0 0;justify-content:center;
+  transform:none;color:#780425;padding:4px 6px;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .offer-lot-expiry {
+  width:100%;margin:0;min-height:40px;background:#160e2b;
+  font-size:14px;align-content:center;line-height:1.2;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__floating-actions {
+  justify-content:flex-start; margin-top:5px;
+}
+@media(min-width:768px){
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__photo {
+    height:clamp(248px,38vh,430px);margin:0;padding:0 0 5px;
+  }
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__photo img {
+    height:100%;width:100%;max-height:none;object-fit:contain;
+  }
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__footer {
+    min-height:84px;padding:6px 5%;text-align:left;
+  }
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__invitation strong {font-size:36px;font-style:normal}
+}
+@media(max-width:767px){
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__heading {
+    flex-direction:column;padding:9px 4% 6px 30%;align-items:flex-start;gap:5px;
+  }
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__logo {width:min(45vw,188px)}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__headline h2 {font-size:clamp(25px,8vw,38px)}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__headline p {font-size:16px;margin-top:2px}
+  .product-offers[data-theme][data-has-frame] .offer-stories__rail {padding:4px 12px;gap:6px}
+  .product-offers[data-theme][data-has-frame] .offer-stories__ring {width:52px;height:52px}
+  .product-offers[data-theme][data-has-frame] .offer-stories__rail button {flex-basis:70px}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__mobile-feature {padding:0 14px 10px}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer {padding:0;gap:3px}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__photo {padding:0;margin:0 26px}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer h3 {font-size:21px;min-height:0;margin:1px 0}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__body {padding:6px 8px;background:transparent}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__price {height:55px;margin:0}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__price strong {font-size:44px}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .offer-lot-expiry {min-height:27px}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__open-stories {height:auto;min-height:42px;margin:2px 0 0;background:#1c1037;color:white;border:1px solid #ffdc84}
+  .offer-story-viewer .offer-story-card[data-has-frame] {padding-inline:14px;gap:5px}
+  .offer-story-viewer .offer-story-card[data-has-frame] .offer-story-card__campaign {text-align:left;justify-self:center}
+  .offer-story-viewer .offer-story-card[data-has-frame] .offer-story-card__copy {background:transparent;padding:8px 12px;gap:3px}
+  .offer-story-viewer .offer-story-card[data-has-frame] .offer-story-card__details {text-align:left}
+  .offer-story-viewer .offer-story-card[data-has-frame] .offer-story-card__details h3 {font:700 21px/1.08 Arial,sans-serif;text-transform:none;text-align:left}
+  .offer-story-viewer .offer-story-card[data-has-frame] .offer-story-card__price {font-size:43px;text-shadow:none;background:#ffea26;color:#750a27;border-radius:10px;width:100%;text-align:center;line-height:1.12}
+  .offer-story-viewer .offer-story-card[data-has-frame] .offer-lot-expiry {background:#160e2b}
+}
+.offer-story-viewer.offer-story-viewer .offer-story-card[data-has-frame] .offer-story-card__campaign small {color:#29072a;background:#ffe55c;text-shadow:none}
+.product-offers--public[data-has-frame] :is(.product-offers__categories,.product-offers__share-all,.product-offer__floating-actions) svg {display:none}
+.product-offers.product-offers--public[data-has-frame] .product-offers__inner .product-offers__footer .product-offers__megaphone {visibility:hidden}
+@media(min-width:768px){
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer {display:flex;flex-direction:column;gap:5px;min-width:0}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__photo {flex:1 0 clamp(230px,34vh,410px);position:relative;width:100%;height:auto}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__photo img {position:absolute;inset:0}
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__body {flex:none}
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__headline h2 {color:#fff6da;text-wrap:balance;overflow-wrap:anywhere;transform:none;font-style:normal}
+.offer-story-viewer .offer-story-card[data-has-frame] .offer-story-card__details h3 {display:block;overflow-wrap:anywhere;text-wrap:balance;overflow:visible}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer h3[data-long-name] {font-size:clamp(17px,1.45vw,22px);line-height:1.14}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__price strong {
+  color:#8b0925;font-size:clamp(40px,3.8vw,56px);line-height:1;letter-spacing:-.025em;
+}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__price strong sup {font-size:.56em;letter-spacing:0}
+.product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offer__price :is(span,small) {color:#21102e;font-size:18px}
+.offer-story-viewer .offer-story-card[data-has-frame] .offer-story-card__price small {color:inherit}
+.offer-story-viewer .offer-story-card[data-has-frame] .offer-story-card__details {text-shadow:0 1px 3px #100b23}
+
+/* Local contrast where bright artwork touches the first caption. */
+@media (min-width:768px) {
+  .product-offers.product-offers--public:is([data-theme="verao"],[data-theme="carnaval"])[data-has-frame] .product-offers__inner .product-offer:first-child .product-offer__body {
+    position:relative;
+    isolation:isolate;
+    overflow:visible;
+  }
+  .product-offers--public:is([data-theme="verao"],[data-theme="carnaval"])[data-has-frame] .product-offer:first-child .product-offer__body::before {
+    content:"";
+    position:absolute;
+    inset:-54px -8px 0 -54px;
+    z-index:-1;
+    pointer-events:none;
+    background:radial-gradient(ellipse 155px 146px at 34% 46%, var(--caption-shade,#002c32) 25%, var(--caption-shade,#002c32ed) 60%, transparent 100%);
+  }
+  .product-offers.product-offers--public:is([data-theme="verao"],[data-theme="volta-a-rotina"],[data-theme="volta-as-aulas"],[data-theme="ressaca-de-ofertas"],[data-theme="economia-fim-de-mes"],[data-theme="consumidor"],[data-theme="pascoa"],[data-theme="dia-da-mulher"],[data-theme="esquenta-pascoa"])[data-has-frame] .product-offers__inner .product-offers__disclaimer {
+    justify-self:center;
+    text-shadow:0 1px 3px #100b23,0 0 4px #100b23;
+  }
+}
+.product-offers--public[data-theme="carnaval"] {--caption-shade:#290821}
+@media(max-width:767px) {
+  .product-offers.product-offers--public[data-theme="carnaval"][data-has-frame] .product-offers__inner .product-offer__body,
+  .offer-story-viewer .offer-story-card[data-theme="carnaval"][data-has-frame] .offer-story-card__copy {
+    background:radial-gradient(ellipse at 12% 38%,#24051f 12%,#24051ff5 25%,transparent 70%);
+    border-radius:12px;
+  }
+}
+@media(max-width:767px) {
+  .product-offers.product-offers--public:is([data-theme="pascoa"],[data-theme="consumidor"])[data-has-frame] .product-offers__inner,
+  .offer-story-card:is([data-theme="pascoa"],[data-theme="consumidor"])[data-has-frame] {
+    --frame-position:12% center;
+    background-position:var(--frame-position);
+  }
+}
+
+/* Light backgrounds need dark text in the storefront and full-screen viewer. */
+.product-offers.product-offers--public[data-theme][data-has-frame][data-light-frame] .product-offers__inner :is(
+  .product-offers__headline h2, .product-offers__headline p, .offer-stories__rail button strong,
+  .offer-stories__rail button small, .product-offer__body h3, .product-offer__body .product-offer__brand,
+  .product-offer__body p.product-offer__content, .product-offers__invitation strong,
+  .product-offers__invitation p, .product-offers__disclaimer, .product-offers__megaphone
+),
+.offer-story-viewer .offer-story-card[data-theme][data-has-frame][data-light-frame] :is(
+  .offer-story-card__campaign strong, .offer-story-card__campaign small, .offer-story-card__details h3,
+  .offer-story-card__details p
+) {
+  color:#241033;
+  text-shadow:0 1px 3px #fff;
+}

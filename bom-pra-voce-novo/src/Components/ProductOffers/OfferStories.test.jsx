@@ -134,6 +134,38 @@ test('uses the Black Friday artwork, campaign dates and real product data',()=>{
   expect(dialog).toHaveClass('offer-story-viewer--black-friday');
   expect(screen.getByText('Black Friday')).toBeInTheDocument();
   expect(screen.getByText('De 23 a 29/11/2026')).toBeInTheDocument();
-  expect(screen.getByRole('img',{name:'Bom pra você Supermercado'})).toHaveAttribute('src', 'logo_bom_pra_voce_vetorizada.svg');
+  expect(screen.getByRole('img',{name:'Bom pra você Supermercado'})).toHaveAttribute('src', 'Logo.png');
   expect(dialog).toHaveTextContent('R$ 5,99');
+});
+
+test('preloads the next photo and reuses the correct nodes on rapid navigation',()=>{
+  const photos=items.map(item=>({...item,product:{...item.product,image:item.id+'.png'}}));
+  render(<OfferStories campaign={campaign} items={photos}/>);
+  openGrocery();
+  finishTour();
+  const first=screen.getByAltText('Arroz');
+  const second=screen.getByAltText('Feijão');
+  expect(second).toHaveAttribute('loading','eager');
+  expect(second).not.toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Próxima oferta'}),{detail:0});
+  expect(screen.getByRole('img',{name:'Feijão'})).toBe(second);
+  expect(first).not.toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Oferta anterior'}),{detail:0});
+  expect(screen.getByRole('img',{name:'Arroz'})).toBe(first);
+  expect(second).not.toBeVisible();
+});
+
+test('keeps all lot dates beside the story price',()=>{
+ const lot={...items[0],expiresOn:'2027-03-01',otherExpiries:['2027-03-02','2027-03-03','2027-03-04']};
+ render(<OfferStories campaign={campaign} items={[lot]}/>);
+ openGrocery();
+ const expiry=screen.getByText('Validades: 01/03/2027 · 02/03/2027 · 03/03/2027 · 04/03/2027');
+ expect(expiry).toBeVisible();
+ expect(expiry.previousElementSibling).toHaveClass('offer-story-card__price');
+});
+
+test('shows both full dates when a story crosses the year boundary',()=>{
+  render(<OfferStories campaign={{...campaign,theme_key:'ano-novo',startDate:'2027-12-26',endDate:'2028-01-01'}} items={items}/>);
+  openGrocery();
+  expect(screen.getByText('De 26/12/2027 a 01/01/2028')).toBeInTheDocument();
 });

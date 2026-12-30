@@ -1,0 +1,71 @@
+import frame0 from '../../images/offer-themes/aniversario-loja/aniversario-loja-papel-v2.webp';
+import frame1 from '../../images/offer-themes/carnaval/carnaval-papel-v2.webp';
+import frame2 from '../../images/offer-themes/consumidor/consumidor-papel-v2.webp';
+import frame3 from '../../images/offer-themes/criancas/criancas-papel-v2.webp';
+import frame4 from '../../images/offer-themes/ferias/ferias-papel-v2.webp';
+import frame5 from '../../images/offer-themes/festa-junina/festa-junina-papel-v2.webp';
+import frame6 from '../../images/offer-themes/inverno/inverno-papel-v2.webp';
+import frame7 from '../../images/offer-themes/maes/maes-papel-v2.webp';
+import frame8 from '../../images/offer-themes/namorados/namorados-papel-v2.webp';
+import frame9 from '../../images/offer-themes/outubro-rosa/outubro-papel-v2.webp';
+import frame10 from '../../images/offer-themes/pais/pais-papel-v2.webp';
+import frame11 from '../../images/offer-themes/pascoa/pascoa-papel-v2.webp';
+import frame12 from '../../images/offer-themes/primavera/primavera-papel-v2.webp';
+import frame13 from '../../images/offer-themes/setembro-amarelo/setembro-amarelo-papel-v2.webp';
+import frame14 from '../../images/offer-themes/verao/verao-papel-v2.webp';
+import frame15 from '../../images/offer-themes/volta-a-rotina/volta-a-rotina-papel-v2.webp';
+import frame16 from '../../images/offer-themes/volta-as-aulas/volta-as-aulas-papel-v2.webp';
+import story0 from '../../images/offer-themes/aniversario-loja/story-fundo-recorrente.webp';
+import flyer0 from '../../images/offer-themes/aniversario-loja/a4-fundo-recorrente.webp';
+import story1 from '../../images/offer-themes/carnaval/story-fundo-recorrente.webp';
+import flyer1 from '../../images/offer-themes/carnaval/a4-fundo-recorrente.webp';
+import story2 from '../../images/offer-themes/consumidor/story-fundo-recorrente.webp';
+import flyer2 from '../../images/offer-themes/consumidor/a4-fundo-recorrente.webp';
+import story3 from '../../images/offer-themes/criancas/story-fundo-recorrente.webp';
+import flyer3 from '../../images/offer-themes/criancas/a4-fundo-recorrente.webp';
+import story4 from '../../images/offer-themes/ferias/story-fundo-recorrente.webp';
+import flyer4 from '../../images/offer-themes/ferias/a4-fundo-recorrente.webp';
+import story5 from '../../images/offer-themes/festa-junina/story-fundo-recorrente.webp';
+import flyer5 from '../../images/offer-themes/festa-junina/a4-fundo-recorrente.webp';
+import story6 from '../../images/offer-themes/inverno/story-fundo-recorrente.webp';
+import flyer6 from '../../images/offer-themes/inverno/a4-fundo-recorrente.webp';
+import story7 from '../../images/offer-themes/maes/story-fundo-recorrente.webp';
+import flyer7 from '../../images/offer-themes/maes/a4-fundo-recorrente.webp';
+import story8 from '../../images/offer-themes/namorados/story-fundo-recorrente.webp';
+import flyer8 from '../../images/offer-themes/namorados/a4-fundo-recorrente.webp';
+import story9 from '../../images/offer-themes/outubro-rosa/story-fundo-recorrente.webp';
+import flyer9 from '../../images/offer-themes/outubro-rosa/a4-fundo-recorrente.webp';
+import story10 from '../../images/offer-themes/pais/story-fundo-recorrente.webp';
+import flyer10 from '../../images/offer-themes/pais/a4-fundo-recorrente.webp';
+import story11 from '../../images/offer-themes/pascoa/story-fundo-recorrente.webp';
+import flyer11 from '../../images/offer-themes/pascoa/a4-fundo-recorrente.webp';
+import story12 from '../../images/offer-themes/primavera/story-fundo-recorrente.webp';
+import flyer12 from '../../images/offer-themes/primavera/a4-fundo-recorrente.webp';
+import story13 from '../../images/offer-themes/setembro-amarelo/story-fundo-recorrente.webp';
+import flyer13 from '../../images/offer-themes/setembro-amarelo/a4-fundo-recorrente.webp';
+import story14 from '../../images/offer-themes/verao/story-fundo-recorrente.webp';
+import flyer14 from '../../images/offer-themes/verao/a4-fundo-recorrente.webp';
+import story15 from '../../images/offer-themes/volta-a-rotina/story-fundo-recorrente.webp';
+import flyer15 from '../../images/offer-themes/volta-a-rotina/a4-fundo-recorrente.webp';
+import story16 from '../../images/offer-themes/volta-as-aulas/story-fundo-recorrente.webp';
+import flyer16 from '../../images/offer-themes/volta-as-aulas/a4-fundo-recorrente.webp';
+
+export const seasonalExportArt = {
+  'aniversario-loja': {frame:frame0, storyBackground:story0, flyerBackground:flyer0},
+  'carnaval': {frame:frame1, storyBackground:story1, flyerBackground:flyer1},
+  'consumidor': {frame:frame2, storyBackground:story2, flyerBackground:flyer2},
+  'criancas': {frame:frame3, storyBackground:story3, flyerBackground:flyer3},
+  'ferias': {frame:frame4, storyBackground:story4, flyerBackground:flyer4},
+  'festa-junina': {frame:frame5, storyBackground:story5, flyerBackground:flyer5},
+  'inverno': {frame:frame6, storyBackground:story6, flyerBackground:flyer6},
+  'maes': {frame:frame7, storyBackground:story7, flyerBackground:flyer7},
+  'namorados': {frame:frame8, storyBackground:story8, flyerBackground:flyer8},
+  'outubro-rosa': {frame:frame9, storyBackground:story9, flyerBackground:flyer9},
+  'pais': {frame:frame10, storyBackground:story10, flyerBackground:flyer10},
+  'pascoa': {frame:frame11, storyBackground:story11, flyerBackground:flyer11},
+  'primavera': {frame:frame12, storyBackground:story12, flyerBackground:flyer12},
+  'setembro-amarelo': {frame:frame13, storyBackground:story13, flyerBackground:flyer13},
+  'verao': {frame:frame14, storyBackground:story14, flyerBackground:flyer14},
+  'volta-a-rotina': {frame:frame15, storyBackground:story15, flyerBackground:flyer15},
+  'volta-as-aulas': {frame:frame16, storyBackground:story16, flyerBackground:flyer16},
+};
