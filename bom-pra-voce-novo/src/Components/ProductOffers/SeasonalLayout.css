@@ -155,3 +155,37 @@
   color:#241033;
   text-shadow:0 1px 3px #fff;
 }
+
+/* Reserve the storefront header while keeping standalone previews full height. */
+@media (max-width:767px) {
+  .offers-ready-shell .product-offers.product-offers--public[data-mobile-stories][data-theme][data-has-frame] .product-offers__inner {
+    min-height:calc(100vh - 80px);
+    min-height:calc(100svh - 80px);
+  }
+  .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__open-stories {
+    min-height:44px;
+  }
+}
+@media (max-width:767px) and (max-height:680px) {
+  .offers-ready-shell .product-offers.product-offers--public[data-mobile-stories][data-theme][data-has-frame] .product-offers__inner .product-offers__heading {
+    padding:6px 5%; flex-direction:row; align-items:center; justify-content:center; gap:10px;
+  }
+  .offers-ready-shell .product-offers.product-offers--public[data-mobile-stories][data-theme][data-has-frame] .product-offers__inner .product-offers__logo {
+    width:34%; flex-shrink:0;
+  }
+  .offers-ready-shell .product-offers.product-offers--public[data-mobile-stories][data-theme][data-has-frame] .product-offers__inner .product-offers__headline h2 {
+    font-size:22px;
+  }
+  .offers-ready-shell .product-offers.product-offers--public[data-mobile-stories][data-theme][data-has-frame] .product-offers__inner .product-offer h3 {
+    font-size:18px;
+  }
+  .offers-ready-shell .product-offers--public[data-mobile-stories][data-has-frame] .offer-stories__ring {width:44px;height:44px}
+  .offers-ready-shell .product-offers--public[data-mobile-stories][data-has-frame] .offer-stories__rail {padding-block:0}
+  .offers-ready-shell .product-offers.product-offers--public[data-mobile-stories][data-has-frame] .product-offers__inner .product-offer__body {padding-block:0}
+  .offers-ready-shell .product-offers.product-offers--public[data-mobile-stories][data-has-frame] .product-offers__inner .product-offer__price {height:46px}
+}
+@media (min-width:768px) and (max-width:1024px) {
+  .product-offers--public[data-theme][data-has-frame] .product-offer__floating-actions :is(button,summary) {
+    min-height:44px;
+  }
+}
