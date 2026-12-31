@@ -95,7 +95,7 @@
 
 .product-offers[data-theme="ano-novo"] {
   --desktop-section-color: #2d1052;
-  --desktop-section-art: url("../../images/offer-themes/ano-novo/vitrine-desktop-fundo.webp");
+  --desktop-section-art: var(--campaign-frame, var(--season-frame));
 }
 
 @media (min-width: 768px) {
@@ -357,7 +357,6 @@
 
 /* A single scene behind the entire New Year display. */
 .product-offers--public[data-theme="ano-novo"][data-desktop-layout="floating"] {
-  --desktop-section-art: url("../../images/offer-themes/ano-novo/virada.webp");
   --floating-wash: rgb(19 3 42 / 14%);
 }
 @media (min-width: 768px) {

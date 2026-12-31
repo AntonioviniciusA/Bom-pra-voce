@@ -21,7 +21,6 @@ import wide_outubro_rosa from "../../images/offer-themes/outubro-rosa/vitrine-de
 import tall_outubro_rosa from "../../images/offer-themes/outubro-rosa/vitrine-celular-fundo.webp";
 import wide_black_friday from "../../images/offer-themes/black-friday/vitrine-desktop-fundo.webp";
 import tall_black_friday from "../../images/offer-themes/black-friday/fundo-secao-ofertas-mobile.png";
-import wide_ano_novo from "../../images/offer-themes/ano-novo/virada.webp";
 import wide_aniversario_loja from "../../images/offer-themes/aniversario-loja/vitrine-desktop-fundo.webp";
 import tall_aniversario_loja from "../../images/offer-themes/aniversario-loja/vitrine-celular-fundo.webp";
 import womenLandscape from '../../images/offer-themes/dia-da-mulher/marco-paisagem.png';
@@ -144,7 +143,7 @@ export const seasonalThemes = [
   { key: "outubro-rosa", lightFrame:true, landscape:wide_outubro_rosa, portrait:tall_outubro_rosa, label: "Outubro Rosa", month: 10, institutional: true, mobile: t16_celular, desktop: t16_notebook, thumbnail: t16_miniatura },
   { key: "black-friday", landscape:wide_black_friday, portrait:tall_black_friday, frame:frame17, label: "Black Friday", month: 11, institutional: false, mobile: t17_celular, desktop: t17_notebook, thumbnail: t17_miniatura, storyBackground: blackFridayStoryBackground, flyerBackground: blackFridayFlyerBackground },
   { key: "natal", frame:frame18, portrait:portrait18, label: "Natal", month: 12, institutional: false, mobile: t18_celular, desktop: t18_notebook, thumbnail: t18_miniatura, storyBackground: natalStoryBackground, shareVerticalBackground: natalStoryBackground, flyerBackground: natalFlyerBackground },
-  { key: "ano-novo", landscape:wide_ano_novo, frame:frame19, portrait:newYearStoryBackground, label: "Ano-Novo", month: 12, institutional: false, mobile: t19_celular, desktop: t19_notebook, thumbnail: t19_miniatura, storyBackground: newYearStoryBackground, flyerBackground: newYearFlyerBackground },
+  { key: "ano-novo", frame:frame19, portrait:newYearStoryBackground, label: "Ano-Novo", month: 12, institutional: false, mobile: t19_celular, desktop: t19_notebook, thumbnail: t19_miniatura, storyBackground: newYearStoryBackground, flyerBackground: newYearFlyerBackground },
   { key: "aniversario-loja", lightFrame:true, landscape:wide_aniversario_loja, portrait:tall_aniversario_loja, label: "Aniversário da loja", month: 0, institutional: false, mobile: t20_celular, desktop: t20_notebook, thumbnail: t20_miniatura },
 ].map(theme => ({ ...theme, ...seasonalExportArt[theme.key] }));
 const byKey = new Map(seasonalThemes.map(theme => [theme.key, theme]));

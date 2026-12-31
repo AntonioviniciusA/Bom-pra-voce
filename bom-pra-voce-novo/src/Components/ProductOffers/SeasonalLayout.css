@@ -4,6 +4,12 @@
   --floating-action:#1c1037;
   --ink:#270939;
 }
+@media (min-width: 768px) {
+  /* Keep the four fireworks visible when the second row makes the grid taller. */
+  .product-offers.product-offers--public[data-theme="ano-novo"][data-has-frame] .product-offers__inner {
+    background-size: 100% 100%;
+  }
+}
 .product-offers.product-offers--public[data-theme][data-has-frame] .product-offers__inner .product-offers__heading {
   display:flex; flex-direction:row-reverse;justify-content:space-between;
   padding:18px 6% 12px 27%;gap:16px;align-items:center;
@@ -187,5 +193,13 @@
 @media (min-width:768px) and (max-width:1024px) {
   .product-offers--public[data-theme][data-has-frame] .product-offer__floating-actions :is(button,summary) {
     min-height:44px;
+  }
+}
+
+@media (min-width: 768px) {
+  /* Reserva a altura da validade sem exibir uma faixa vazia. */
+  .product-offers--public[data-theme="ano-novo"][data-desktop-layout="floating"] .product-offer__body:not(:has(.offer-lot-expiry))::after {
+    content: "";
+    min-height: 40px;
   }
 }
